@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Clinical data — NOTHING under these paths may ever be committed.
+#
+# MIMIC-IV and n2c2 are governed by data use agreements that prohibit
+# redistribution. A commit that lands clinical text in git history is a DUA
+# violation that survives deletion of the file. Keep these rules first and
+# do not narrow them.
+# ---------------------------------------------------------------------------
+data/
+*.csv
+*.csv.gz
+*.parquet
+*.xml
+*.rtf
+*.dcm
+mimic*/
+n2c2*/
+vocabulary/
+athena*/
+
+# De-identification key material and secrets
+*.pem
+*.key
+*.p12
+.env
+.env.*
+!.env.example
+service-account*.json
+gcp-credentials*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Models and evaluation artifacts (regenerate, don't commit)
+models/
+*.pkl
+*.joblib
+*.bin
+*.pt
+eval/results/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
