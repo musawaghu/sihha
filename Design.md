@@ -17,7 +17,7 @@ Two things were resolved by judgment rather than by answer. Flagging them so the
 
 ## Style summary
 
-Sihha looks like a scientific instrument that respects the person reading it. The ground is a warm off-white, surfaces are flat white separated by single-pixel rules rather than shadows, and the page has real air in it — prose is capped at a comfortable reading measure and sections are separated by generous gaps. Every number in the interface is set in a monospaced face with tabular figures so that risk scores and feature weights align in a column and can be compared by eye without reading them. Saturated color is rationed to the point of severity: the deep petrol teal marks only things you can act on, and red, amber and green mean only risk, and nothing in the interface is colored because color would look nice there. Extracted entities are marked with a two-pixel underline in their category color rather than a highlighter fill, so a clinical note still reads as a note. There are no gradients, no shadows on anything that isn't genuinely floating, no illustration of people or mascots, and no motion — a risk score that animates upward from zero is a small lie about certainty, and this product's entire claim is that it shows its work.
+Sihha looks like a scientific instrument that respects the person reading it. The ground is a warm off-white, surfaces are flat white separated by single-pixel rules rather than shadows, and the page has real air in it — prose is capped at a comfortable reading measure and sections are separated by generous gaps. Every number in the interface is set in a monospaced face with tabular figures so that risk scores and feature weights align in a column and can be compared by eye without reading them. Saturated color is rationed to the point of severity: blue marks only things you can act on, light green marks only work that is finished, red and amber mean only risk, and nothing in the interface is colored because color would look nice there. Extracted entities are marked with a two-pixel underline in their category color rather than a highlighter fill, so a clinical note still reads as a note. There are no gradients, no shadows on anything that isn't genuinely floating, no illustration of people or mascots, and no motion — a risk score that animates upward from zero is a small lie about certainty, and this product's entire claim is that it shows its work.
 
 ---
 
@@ -39,14 +39,23 @@ Every color below has exactly one job. Colors without a job were cut.
 | Text muted | `#A1A1AA` | `--color-text-muted` | Placeholder text, disabled text, timestamps, unit suffixes. |
 | Text inverse | `#FAFAF9` | `--color-text-inverse` | Text on `--color-accent` fills. Primary button label only. |
 
-### Accent — action
+### Accent — action and completion
+
+Two accents, each with a job. Blue is what you can do; green is what is done.
 
 | Name | Hex | Token | Role |
 |---|---|---|---|
-| Petrol teal | `#0F766E` | `--color-accent` | Primary button fill, links, focus rings, active nav item, selected row indicator. Nothing else. |
-| Petrol teal hover | `#115E59` | `--color-accent-hover` | Hover state of any `--color-accent` surface. |
-| Petrol teal pressed | `#134E4A` | `--color-accent-pressed` | Active/pressed state of primary button. |
-| Petrol wash | `#F0FDFA` | `--color-accent-wash` | Selected table row background, active nav item background. The only tinted background in the system. |
+| Action blue | `#1D4ED8` | `--color-accent` | Primary button fill, links, focus rings, active nav item, selected row indicator. Nothing else. |
+| Action blue hover | `#1E40AF` | `--color-accent-hover` | Hover state of any `--color-accent` surface. |
+| Action blue pressed | `#1E3A8A` | `--color-accent-pressed` | Active/pressed state of primary button. |
+| Action wash | `#EFF4FF` | `--color-accent-wash` | Selected table row background, active nav item background. |
+| Fresh green | `#4ADE80` | `--color-fresh` | **Fills only, never text.** Progress bars at completion, the validated-code indicator stripe, the "reviewed" marker on a triage row, success-state borders. |
+| Fresh wash | `#ECFDF5` | `--color-fresh-wash` | Background of a completed or fully-validated row or card. |
+
+`--color-fresh` fails contrast against white and must never be used for text or for any
+glyph carrying meaning on its own. Where a completed state needs a *word*, that word is set
+in `--color-confirm`. The pairing is deliberate: light green fills the shape, deep green
+labels it.
 
 ### Semantic — risk and state
 
@@ -56,7 +65,11 @@ Three colors, each covering a stated set of roles. Reused deliberately rather th
 |---|---|---|---|
 | Danger | `#B91C1C` | `--color-danger` | High readmission risk (≥ 0.70) numerals and glyph. Destructive action text. Validation error text and border. |
 | Attention | `#B45309` | `--color-attention` | Moderate risk (0.40–0.69) numerals and glyph. Review-queue counts and flags. "Needs human review" badges. |
-| Confirm | `#15803D` | `--color-confirm` | Low risk (< 0.40) numerals and glyph. Validated-code checkmarks. Save-succeeded confirmations. |
+| Confirm | `#15803D` | `--color-confirm` | Low risk (< 0.40) numerals and glyph. Validated-code text. Save-succeeded confirmations. |
+
+Two greens exist on purpose and are not interchangeable. `--color-confirm` is a **text**
+color with the contrast to carry meaning at 12–14px; `--color-fresh` is a **fill** color
+used where contrast is irrelevant. If a green is legible as a word, it is `--color-confirm`.
 
 ### Entity spans — source-text highlighting
 
@@ -65,7 +78,7 @@ Used **only** as 2px underline colors on extracted spans (FR-16) and as the dot 
 | Name | Hex | Token | Role |
 |---|---|---|---|
 | Entity medication | `#7C3AED` | `--color-entity-medication` | Underline beneath extracted medication mentions. |
-| Entity condition | `#1D4ED8` | `--color-entity-condition` | Underline beneath extracted condition/diagnosis mentions. |
+| Entity condition | `#0F766E` | `--color-entity-condition` | Underline beneath extracted condition/diagnosis mentions. Teal, not blue — blue belongs to action, and a condition span is not something you click. |
 | Entity lab | `#A16207` | `--color-entity-lab` | Underline beneath extracted lab findings. |
 | Entity redacted | `#A1A1AA` | `--color-entity-redacted` | Underline beneath de-identified surrogate values, so a reviewer can see what was replaced. |
 
@@ -286,10 +299,11 @@ Outlined, never filled — consistent with the decision that color lives in text
 3. **Run two densities, chosen by task.** Tables and lists: 44px rows, 12px horizontal cell padding. Reading views: 32px card padding, `--text-body-lg` at 28px line-height, capped at 68ch.
 4. **Mark every extracted entity with a 2px `text-decoration: underline` in its category color**, with `text-underline-offset: 3px`. The underline is the only marking; the text color stays `--color-text`.
 5. **Render negated, historical, hypothetical and family assertions in `--color-text-muted` with `line-through`, keeping the category underline.** A negated finding is not a dangerous finding and never appears in `--color-danger`.
-6. **Reserve `--color-accent` for four things only:** primary button fills, links, focus rings, and the active/selected state. If teal appears anywhere else, it is a bug.
-7. **Cap all prose at `--width-prose` (68ch).** Clinical summaries, descriptions, help text. Full-bleed paragraphs across a 1280px shell are unreadable.
-8. **Put every risk score within one glance of its attribution.** A number with no SHAP breakdown adjacent or one click away violates the product's core claim and must not ship.
-9. **State provenance in the footer of every page that shows model output** — model version, data source, processing timestamp. This system is audited.
+6. **Reserve `--color-accent` for four things only:** primary button fills, links, focus rings, and the active/selected state. If action blue appears anywhere else, it is a bug.
+7. **Use `--color-fresh` as a fill and never as text.** Completion bars, validated stripes, reviewed markers, success borders. A completed state that needs a word uses `--color-confirm` instead.
+8. **Cap all prose at `--width-prose` (68ch).** Clinical summaries, descriptions, help text. Full-bleed paragraphs across a 1280px shell are unreadable.
+9. **Put every risk score within one glance of its attribution.** A number with no SHAP breakdown adjacent or one click away violates the product's core claim and must not ship.
+10. **State provenance in the footer of every page that shows model output** — model version, data source, processing timestamp. This system is audited.
 
 ### Don't
 
@@ -350,8 +364,11 @@ text-secondary    #52525B   --color-text-secondary
 background        #FAFAF9   --color-canvas
 card surface      #FFFFFF   --color-surface
 border            #E4E4E7   --color-border
-accent            #0F766E   --color-accent
-primary action    #0F766E   --color-accent  (white text, 6px radius, 36px tall)
+accent            #1D4ED8   --color-accent        blue, action only
+accent wash       #EFF4FF   --color-accent-wash
+fresh             #4ADE80   --color-fresh         light green, FILLS ONLY
+fresh wash        #ECFDF5   --color-fresh-wash
+primary action    #1D4ED8   --color-accent  (white text, 6px radius, 36px tall)
 
 risk high         #B91C1C   --color-danger
 risk moderate     #B45309   --color-attention
@@ -373,7 +390,7 @@ page max-width    1280px · prose 68ch · section gap 64px · row height 44px
 
 **2 — Highlighted source text**
 
-> Build the source-text panel that renders a de-identified clinical note with extracted entity spans. Body text in `--text-body-lg` (17px/28px), `--color-text`, capped at 68ch. Each entity span gets `text-decoration: underline`, `text-decoration-thickness: 2px`, `text-underline-offset: 3px`, colored by category: medications `--color-entity-medication`, conditions `--color-entity-condition`, lab findings `--color-entity-lab`, redacted surrogates `--color-entity-redacted`. Text color stays `--color-text` — never tint the background. Spans with a negated, historical, hypothetical or family assertion render in `--color-text-muted` with `line-through`, keeping their underline. Hovering a span shows a tooltip (Level 3, `--shadow-tooltip`, 8px radius) with the assigned code and confidence in `--text-mono-sm`. Legend above the panel: colored dot plus `--text-caption` label per category.
+> Build the source-text panel that renders a de-identified clinical note with extracted entity spans. Body text in `--text-body-lg` (17px/28px), `--color-text`, capped at 68ch. Each entity span gets `text-decoration: underline`, `text-decoration-thickness: 2px`, `text-underline-offset: 3px`, colored by category: medications `--color-entity-medication`, conditions `--color-entity-condition` (teal), lab findings `--color-entity-lab`, redacted surrogates `--color-entity-redacted`. Text color stays `--color-text` — never tint the background. Spans with a negated, historical, hypothetical or family assertion render in `--color-text-muted` with `line-through`, keeping their underline. Hovering a span shows a tooltip (Level 3, `--shadow-tooltip`, 8px radius) with the assigned code and confidence in `--text-mono-sm`. Legend above the panel: colored dot plus `--text-caption` label per category.
 
 **3 — Risk score with attribution**
 

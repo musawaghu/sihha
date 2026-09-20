@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--
+  Sihha interface mockup -- four screens rendered against Design.md.
+  Static reference, not application code. Open directly in a browser.
+  Content is illustrative; no real patient data.
+-->
+<title>Sihha Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* ============================================================
+     Tokens — verbatim from Design.md. Light only, by design.
+     ============================================================ */
+  :root{
+    --canvas:#FAFAF9;
+    --surface:#FFFFFF;
+    --sunken:#F4F4F5;
+    --border:#E4E4E7;
+    --border-strong:#D4D4D8;
+    --text:#18181B;
+    --text-secondary:#52525B;
+    --text-muted:#A1A1AA;
+    --text-inverse:#FAFAF9;
+
+    --accent:#1D4ED8;
+    --accent-hover:#1E40AF;
+    --accent-wash:#EFF4FF;
+    --fresh:#4ADE80;          /* fills only — fails contrast as text */
+    --fresh-wash:#ECFDF5;
+
+    --danger:#B91C1C;
+    --attention:#B45309;
+    --confirm:#15803D;
+
+    --ent-med:#7C3AED;
+    --ent-cond:#0F766E;       /* teal — blue now belongs to action */
+    --ent-lab:#A16207;
+    --ent-redact:#A1A1AA;
+
+    --radius-button:6px;
+    --radius-input:6px;
+    --radius-card:8px;
+    --radius-badge:4px;
+
+    --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+
+    /* Mockup frame only — the "bench" these screens sit on.
+       Not part of the Sihha design system. */
+    --bench:#E5E2DD;
+    --bench-line:#CFCAC2;
+    --bench-text:#57534E;
+  }
+
+  *{box-sizing:border-box}
+
+  body{
+    background:var(--bench);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.6;
+    margin:0;
+  }
+
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---- mockup frame ---------------------------------------- */
+  .bench{
+    max-width:1180px;
+    margin:0 auto;
+    padding-inline:20px;
+    padding-block:40px 64px;
+  }
+  .bench-head{
+    border-bottom:1px solid var(--bench-line);
+    padding-bottom:24px;
+    margin-bottom:12px;
+  }
+  .bench-head h1{
+    font-size:26px;line-height:1.2;font-weight:600;margin:0;
+    letter-spacing:-0.015em;color:#292524;
+  }
+  .bench-head p{
+    margin:8px 0 0;max-width:62ch;color:var(--bench-text);font-size:14px;
+  }
+  .rules{
+    display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;
+    font-family:var(--mono);font-size:11px;
+  }
+  .rules span{
+    border:1px solid var(--bench-line);border-radius:4px;
+    padding:3px 7px;color:var(--bench-text);
+  }
+  .board{margin-top:48px}
+  .board-label{
+    display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:11px;letter-spacing:0.06em;
+    text-transform:uppercase;color:var(--bench-text);margin-bottom:10px;
+  }
+  .board-label b{color:#292524;font-weight:500}
+  .board-label i{font-style:normal;text-transform:none;letter-spacing:0;opacity:.75}
+  .screen{
+    background:var(--canvas);
+    border:1px solid var(--bench-line);
+    border-radius:var(--radius-card);
+    overflow:hidden;
+  }
+
+  /* ============================================================
+     Sihha components — Design.md spec
+     ============================================================ */
+
+  /* nav: 56px, surface, 1px bottom border, NO shadow */
+  .nav{
+    height:56px;display:flex;align-items:center;gap:20px;
+    padding:0 24px;background:var(--surface);
+    border-bottom:1px solid var(--border);
+  }
+  .wordmark{font-weight:600;font-size:16px;letter-spacing:-0.01em}
+  .wordmark em{font-style:normal;color:var(--accent)}
+  .nav-items{display:flex;gap:2px;flex-wrap:wrap}
+  .nav-item{
+    height:32px;display:inline-flex;align-items:center;padding:0 12px;
+    border-radius:var(--radius-button);color:var(--text-secondary);font-size:15px;
+  }
+  .nav-item.active{
+    color:var(--accent);background:var(--accent-wash);font-weight:500;
+  }
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+  .avatar{
+    width:28px;height:28px;border-radius:50%;
+    background:var(--sunken);border:1px solid var(--border);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:11px;color:var(--text-secondary);
+  }
+
+  /* buttons: 36px, 6px radius, no shadow, no transform on hover */
+  .btn{
+    height:36px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0 16px;border-radius:var(--radius-button);font-size:15px;font-weight:500;
+    font-family:var(--sans);border:none;cursor:pointer;white-space:nowrap;
+    transition:background-color 100ms linear;
+  }
+  .btn-primary{background:var(--accent);color:var(--text-inverse)}
+  .btn-primary:hover{background:var(--accent-hover)}
+  .btn-secondary{
+    background:var(--surface);color:var(--text);
+    border:1px solid var(--border-strong);
+  }
+  .btn-secondary:hover{background:var(--sunken)}
+  .btn-danger{
+    background:var(--surface);color:var(--danger);
+    border:1px solid var(--danger);
+  }
+  .btn-sm{height:28px;padding:0 10px;font-size:13px}
+
+  /* card: surface + 1px border + 8px radius, NO shadow */
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius-card);padding:24px;
+  }
+  .card-read{padding:32px}
+
+  /* badge: outlined, never filled */
+  .badge{
+    display:inline-flex;align-items:center;height:20px;padding:0 6px;
+    border-radius:var(--radius-badge);border:1px solid currentColor;
+    font-size:12px;font-weight:500;letter-spacing:0.02em;line-height:1;
+  }
+  .badge-neutral{color:var(--text-secondary)}
+  .badge-review{color:var(--attention)}
+  .badge-ok{color:var(--confirm)}
+  .badge-ok.filled{border-left:3px solid var(--fresh);padding-left:5px}
+  .badge-fail{color:var(--danger)}
+
+  /* section header */
+  .sec{padding:32px 24px 0}
+  .sec-head{
+    display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;
+  }
+  .sec-head h2{
+    font-size:30px;line-height:36px;font-weight:600;letter-spacing:-0.015em;margin:0;
+  }
+  .sec-head .spacer{margin-left:auto}
+  .sec-sub{
+    color:var(--text-secondary);font-size:15px;margin:8px 0 0;max-width:68ch;
+  }
+  .sec-rule{border:0;border-top:1px solid var(--border);margin:16px 0 0}
+
+  /* table: 44px rows, sunken header, no shadow */
+  .tablewrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;min-width:720px}
+  thead th{
+    background:var(--sunken);text-align:left;
+    font-size:12px;font-weight:500;letter-spacing:0.02em;text-transform:uppercase;
+    color:var(--text-secondary);padding:8px 12px;
+    border-bottom:1px solid var(--border);white-space:nowrap;
+  }
+  tbody td{
+    height:44px;padding:0 12px;font-size:13px;
+    border-bottom:1px solid var(--border);vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:var(--sunken)}
+  tbody tr.selected td{background:var(--accent-wash)}
+  tbody tr.selected td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+  tbody tr.done td{background:var(--fresh-wash)}
+  tbody tr.done:hover td{background:#DFF7E8}
+  tbody tr.done td:first-child{box-shadow:inset 2px 0 0 var(--fresh)}
+  .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .r-high{color:var(--danger)}
+  .r-mod{color:var(--attention)}
+  .r-low{color:var(--confirm)}
+  .truncate{max-width:1px;width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* entity spans: 2px underline, never a fill */
+  .ent{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+  .e-med{text-decoration-color:var(--ent-med)}
+  .e-cond{text-decoration-color:var(--ent-cond)}
+  .e-lab{text-decoration-color:var(--ent-lab)}
+  .e-redact{text-decoration-color:var(--ent-redact);color:var(--text-secondary)}
+  .e-neg{
+    color:var(--text-muted);
+    text-decoration:underline line-through;
+    text-decoration-thickness:2px;text-underline-offset:3px;
+    text-decoration-color:var(--ent-cond);
+  }
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px;padding:0;list-style:none}
+  .legend li{
+    display:flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:500;letter-spacing:0.02em;color:var(--text-secondary);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  /* risk rail */
+  .score{font-family:var(--mono);font-size:28px;line-height:32px;font-weight:500;letter-spacing:-0.01em}
+  .tier{
+    font-size:12px;font-weight:500;letter-spacing:0.02em;text-transform:uppercase;
+    color:var(--text-secondary);margin-top:4px;
+  }
+  .shap{list-style:none;margin:0;padding:0}
+  .shap li{
+    position:relative;height:32px;display:flex;align-items:center;
+    padding:0 8px;font-size:13px;
+  }
+  .shap .bar{
+    position:absolute;left:0;top:0;bottom:0;border-radius:2px;z-index:0;
+  }
+  .shap .f{position:relative;z-index:1}
+  .shap .w{
+    position:relative;z-index:1;margin-left:auto;
+    font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;
+  }
+  .prov{
+    font-family:var(--mono);font-size:12px;line-height:16px;color:var(--text-muted);
+  }
+
+  /* landing bits */
+  .hero h1{
+    font-size:40px;line-height:44px;font-weight:600;letter-spacing:-0.02em;
+    margin:0;max-width:20ch;text-wrap:balance;
+  }
+  .hero p{
+    font-size:17px;line-height:28px;color:var(--text-secondary);
+    margin:16px 0 0;max-width:68ch;
+  }
+  .hero-actions{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+  .steps{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    border:1px solid var(--border);border-radius:var(--radius-card);
+    overflow:hidden;background:var(--surface);
+  }
+  .step{padding:16px;border-right:1px solid var(--border)}
+  .step:last-child{border-right:none}
+  .step .n{
+    font-family:var(--mono);font-size:12px;color:var(--text-muted);
+  }
+  .step .t{font-size:13px;font-weight:500;margin-top:6px}
+  .step .d{font-size:12px;line-height:16px;color:var(--text-secondary);margin-top:4px}
+
+  /* footer: canvas ground, 1px top border, provenance in mono */
+  .foot{
+    background:var(--canvas);border-top:1px solid var(--border);
+    margin-top:96px;padding:48px 24px;
+    display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;
+  }
+  .foot-links{display:flex;gap:20px;flex-wrap:wrap;font-size:13px}
+  .foot-links a{color:var(--text-secondary);text-decoration:none}
+  .foot-links a:hover{color:var(--text);text-decoration:underline}
+
+  a{color:var(--accent)}
+  :focus-visible{
+    outline:none;
+    box-shadow:0 0 0 2px var(--canvas),0 0 0 4px var(--accent);
+    border-radius:var(--radius-button);
+  }
+
+  .stack{display:flex;flex-direction:column;gap:24px}
+  .pad{padding:0 24px}
+
+  /* patient record: 2 columns ≥1024px, stacks below */
+  .record{display:grid;grid-template-columns:1fr;gap:24px;padding:24px}
+  @media (min-width:1024px){
+    .record{grid-template-columns:minmax(0,1fr) 360px}
+  }
+  .prose{max-width:68ch}
+  .prose p{font-size:17px;line-height:28px;margin:0 0 16px}
+  .note{
+    font-size:17px;line-height:28px;background:var(--sunken);
+    border:1px solid var(--border);border-radius:var(--radius-card);
+    padding:24px;max-width:68ch;
+  }
+  .note p{margin:0 0 16px}
+  .note p:last-child{margin:0}
+
+  /* review queue */
+  .queue{max-width:720px;margin:0 auto;padding:24px}
+  .cand{
+    display:flex;align-items:center;gap:12px;padding:8px 12px;
+    border:1px solid var(--border);border-radius:var(--radius-input);
+    background:var(--surface);font-size:13px;
+  }
+  .cand.pick{border-color:var(--accent);background:var(--accent-wash)}
+  .cand.valid{border-left:3px solid var(--fresh)}
+  .meter{height:6px;border-radius:3px;background:var(--sunken);overflow:hidden}
+  .meter span{display:block;height:100%;background:var(--fresh);border-radius:3px}
+  .cand .code{font-family:var(--mono);font-size:14px;min-width:72px}
+  .cand .sim{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--text-muted)}
+  .ctx{
+    font-size:15px;line-height:24px;background:var(--sunken);
+    border:1px solid var(--border);border-radius:var(--radius-input);
+    padding:12px;color:var(--text-secondary);
+  }
+  .lbl{
+    font-size:12px;font-weight:500;letter-spacing:0.02em;text-transform:uppercase;
+    color:var(--text-secondary);
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+
+</head>
+<body>
+<div class="bench">
+
+  <header class="bench-head">
+    <h1>Sihha — interface mockup</h1>
+    <p>Four screens rendered against <strong>Design.md</strong>. Everything below uses the
+       specified tokens: light theme only, blue reserved for action and light green for completed work, elevation by
+       1px border rather than shadow, and every numeral in IBM&nbsp;Plex&nbsp;Mono with
+       tabular figures. Content is illustrative, not real patient data.</p>
+    <div class="rules">
+      <span>no shadows outside overlays</span>
+      <span>radius ≤ 8px</span>
+      <span>no gradients</span>
+      <span>no motion</span>
+      <span>blue = action · green = done</span>
+      <span>risk = text color, never a fill</span>
+      <span>44px rows</span>
+    </div>
+  </header>
+
+  <!-- ============ 1. LANDING ============ -->
+  <section class="board">
+    <div class="board-label"><b>01</b> Landing <i>— public page</i></div>
+    <div class="screen">
+      <nav class="nav">
+        <span class="wordmark">Sihha<em>.</em></span>
+        <div class="nav-items">
+          <span class="nav-item">Product</span>
+          <span class="nav-item">Evaluation</span>
+          <span class="nav-item">Docs</span>
+        </div>
+        <div class="nav-right">
+          <button class="btn btn-secondary btn-sm" type="button">Sign in</button>
+          <button class="btn btn-primary" type="button">Request access</button>
+        </div>
+      </nav>
+
+      <div class="sec">
+        <div class="hero">
+          <h1>Clinical notes into coded, auditable data.</h1>
+          <p>Sihha reads discharge summaries and narrative lab reports, de-identifies them,
+             extracts medications and diagnoses with a source span for every claim, assigns
+             RxNorm and ICD-10 codes, and predicts 30-day readmission risk — showing the
+             features behind every score.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button">Request access</button>
+            <button class="btn btn-secondary" type="button">Read the evaluation</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:64px">
+        <div class="sec-head"><h2>The pipeline</h2></div>
+        <p class="sec-sub">Seven steps per document. Two models, and they never overlap —
+           MedGemma reads text, the risk model reads coded features.</p>
+        <hr class="sec-rule">
+      </div>
+      <div class="pad" style="margin-top:24px">
+        <div class="steps">
+          <div class="step"><div class="n">01</div><div class="t">Ingest</div><div class="d">PDF, text, CCD</div></div>
+          <div class="step"><div class="n">02</div><div class="t">De-identify</div><div class="d">18 HIPAA identifiers</div></div>
+          <div class="step"><div class="n">03</div><div class="t">Extract</div><div class="d">Summary + entities</div></div>
+          <div class="step"><div class="n">04</div><div class="t">Assign codes</div><div class="d">RxNorm, ICD-10</div></div>
+          <div class="step"><div class="n">05</div><div class="t">Store</div><div class="d">Coded records</div></div>
+          <div class="step"><div class="n">06</div><div class="t">Predict</div><div class="d">Readmission risk</div></div>
+          <div class="step"><div class="n">07</div><div class="t">Explain</div><div class="d">Feature attribution</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:64px">
+        <div class="sec-head"><h2>Evaluation gates</h2></div>
+        <p class="sec-sub">Every gate is measured against human-annotated data before it ships.
+           Synthetic performance is a development signal only.</p>
+        <hr class="sec-rule">
+      </div>
+      <div class="pad" style="margin-top:24px">
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr><th>Metric</th><th>Gate</th><th>Benchmark</th><th class="num">Current</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>De-identification recall</td>
+                  <td class="mono">≥ 0.99</td>
+                  <td>n2c2 2014</td>
+                  <td class="num" style="color:var(--confirm)">0.994</td>
+                  <td><span class="badge badge-ok filled">Passing</span></td>
+                </tr>
+                <tr>
+                  <td>Extraction F1</td>
+                  <td class="mono">≥ 0.85</td>
+                  <td>n2c2 2018</td>
+                  <td class="num" style="color:var(--text-muted)">—</td>
+                  <td><span class="badge badge-neutral">Not built</span></td>
+                </tr>
+                <tr>
+                  <td>Readmission AUC</td>
+                  <td class="mono">≥ 0.70</td>
+                  <td>MIMIC-IV</td>
+                  <td class="num" style="color:var(--text-muted)">—</td>
+                  <td><span class="badge badge-review">Blocked</span></td>
+                </tr>
+                <tr>
+                  <td>Latency per document</td>
+                  <td class="mono">&lt; 30s</td>
+                  <td>Cloud Run L4</td>
+                  <td class="num" style="color:var(--text-muted)">—</td>
+                  <td><span class="badge badge-neutral">Unmeasured</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <div>
+          <div class="wordmark" style="font-size:15px">Sihha<em>.</em></div>
+          <div class="prov" style="margin-top:8px">
+            medgemma-4b-it · q8_0<br>
+            pipeline 0.1.0 · build da6c8b7<br>
+            last processed 2026-09-19 06:12 UTC
+          </div>
+        </div>
+        <div class="foot-links" style="margin-left:auto">
+          <a href="#">Evaluation</a>
+          <a href="#">Data handling</a>
+          <a href="#">Security</a>
+          <a href="#">Contact</a>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============ 2. TRIAGE ============ -->
+  <section class="board">
+    <div class="board-label"><b>02</b> Triage list <i>— care management</i></div>
+    <div class="screen">
+      <nav class="nav">
+        <span class="wordmark">Sihha<em>.</em></span>
+        <div class="nav-items">
+          <span class="nav-item active">Triage</span>
+          <span class="nav-item">Review queue</span>
+          <span class="nav-item">Cohorts</span>
+          <span class="nav-item">Settings</span>
+        </div>
+        <div class="nav-right"><span class="avatar">MW</span></div>
+      </nav>
+
+      <div class="sec">
+        <div class="sec-head">
+          <h2>Discharge cohort</h2>
+          <div class="spacer"></div>
+          <div class="row">
+            <button class="btn btn-secondary" type="button">Filter</button>
+            <button class="btn btn-secondary" type="button">Export</button>
+          </div>
+        </div>
+        <p class="sec-sub">34 patients discharged in the last 72 hours ·
+           <span class="mono">updated 06:12 UTC</span></p>
+        <hr class="sec-rule">
+      </div>
+
+      <div class="pad" style="margin-top:24px;padding-bottom:32px">
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Summary</th>
+                  <th class="num">Risk</th>
+                  <th>Codes</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="selected">
+                  <td class="mono">PT-4471</td>
+                  <td class="truncate">CHF exacerbation, diuresed, discharged on furosemide 40 mg</td>
+                  <td class="num r-high">0.82 ▲</td>
+                  <td><span class="badge badge-ok">12 coded</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4468</td>
+                  <td class="truncate">COPD exacerbation, steroid taper, home O₂ arranged</td>
+                  <td class="num r-mod">0.67</td>
+                  <td><span class="badge badge-review">2 to review</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4465</td>
+                  <td class="truncate">Sepsis, source undetermined, completed IV antibiotics</td>
+                  <td class="num r-high">0.73 ▲</td>
+                  <td><span class="badge badge-ok">9 coded</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4462</td>
+                  <td class="truncate">NSTEMI, PCI to LAD, dual antiplatelet therapy started</td>
+                  <td class="num r-mod">0.58</td>
+                  <td><span class="badge badge-ok">15 coded</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4459</td>
+                  <td class="truncate">Cellulitis right lower limb, responded to IV ceftriaxone</td>
+                  <td class="num r-low">0.31</td>
+                  <td><span class="badge badge-ok">6 coded</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4456</td>
+                  <td class="truncate">Decompensated cirrhosis, large-volume paracentesis</td>
+                  <td class="num r-high">0.91 ▲</td>
+                  <td><span class="badge badge-review">1 to review</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr class="done">
+                  <td class="mono">PT-4453</td>
+                  <td class="truncate">Elective THA, uncomplicated, discharged to rehab</td>
+                  <td class="num r-low">0.19</td>
+                  <td><span class="badge badge-ok">Reviewed</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4450</td>
+                  <td class="truncate">Pyelonephritis, urine culture positive, oral step-down</td>
+                  <td class="num r-mod">0.44</td>
+                  <td><span class="badge badge-ok">7 coded</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">PT-4447</td>
+                  <td class="truncate">DKA resolved, insulin regimen adjusted, endocrine follow-up</td>
+                  <td class="num r-mod">0.52</td>
+                  <td><span class="badge badge-fail">3 failed</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+                <tr class="done">
+                  <td class="mono">PT-4444</td>
+                  <td class="truncate">Syncope, cardiac workup negative, discharged with monitor</td>
+                  <td class="num r-low">0.26</td>
+                  <td><span class="badge badge-ok">Reviewed</span></td>
+                  <td><button class="btn btn-secondary btn-sm" type="button">Open</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. PATIENT RECORD ============ -->
+  <section class="board">
+    <div class="board-label"><b>03</b> Patient record <i>— the explainability view</i></div>
+    <div class="screen">
+      <nav class="nav">
+        <span class="wordmark">Sihha<em>.</em></span>
+        <div class="nav-items">
+          <span class="nav-item active">Triage</span>
+          <span class="nav-item">Review queue</span>
+          <span class="nav-item">Cohorts</span>
+          <span class="nav-item">Settings</span>
+        </div>
+        <div class="nav-right"><span class="avatar">MW</span></div>
+      </nav>
+
+      <div class="sec">
+        <div class="sec-head">
+          <h2 class="mono" style="font-size:30px;letter-spacing:-0.015em">PT-4471</h2>
+          <div class="spacer"></div>
+          <div class="row">
+            <button class="btn btn-secondary" type="button">Flag as incorrect</button>
+            <button class="btn btn-primary" type="button">Mark reviewed</button>
+          </div>
+        </div>
+        <p class="sec-sub">Discharge summary · admitted 2026-09-04 · discharged 2026-09-16 ·
+           <span class="mono">12 day LOS</span></p>
+        <hr class="sec-rule">
+      </div>
+
+      <div class="record">
+        <div class="stack">
+          <div>
+            <div class="lbl" style="margin-bottom:12px">Summary</div>
+            <div class="prose">
+              <p>78-year-old admitted with acute decompensated heart failure on a background
+                 of ischaemic cardiomyopathy. Diuresed with IV furosemide, transitioned to oral
+                 on day six. Course complicated by a transient rise in creatinine that resolved
+                 with rate adjustment. Discharged on furosemide 40 mg daily, carvedilol and
+                 lisinopril, with cardiology follow-up at two weeks.</p>
+            </div>
+          </div>
+
+          <div>
+            <div class="lbl" style="margin-bottom:12px">Source note — de-identified</div>
+            <ul class="legend">
+              <li><span class="dot" style="background:var(--ent-med)"></span>Medication</li>
+              <li><span class="dot" style="background:var(--ent-cond)"></span>Condition</li>
+              <li><span class="dot" style="background:var(--ent-lab)"></span>Lab finding</li>
+              <li><span class="dot" style="background:var(--ent-redact)"></span>Redacted</li>
+            </ul>
+            <div class="note">
+              <p>Patient <span class="ent e-redact">Rosalind Whitaker</span> is a 78-year-old
+                 female admitted on <span class="ent e-redact">04 Sep 2026</span> with
+                 <span class="ent e-cond">acute decompensated heart failure</span>. Known
+                 <span class="ent e-cond">ischaemic cardiomyopathy</span> with an
+                 <span class="ent e-lab">ejection fraction of 32%</span>.</p>
+              <p>Treated with <span class="ent e-med">IV furosemide 40 mg BD</span>,
+                 transitioned to <span class="ent e-med">oral furosemide 40 mg daily</span> on
+                 day six. <span class="ent e-lab">Creatinine peaked at 1.8 mg/dL</span> before
+                 returning to baseline. There was <span class="e-neg">no evidence of
+                 pneumonia</span> on serial imaging.</p>
+              <p>Discharged on <span class="ent e-med">carvedilol 6.25 mg BD</span> and
+                 <span class="ent e-med">lisinopril 5 mg daily</span>. Follow-up with
+                 <span class="ent e-redact">Dr. Amara Osei</span> in two weeks.</p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="stack">
+          <div class="card">
+            <div class="lbl">30-day readmission risk</div>
+            <div class="score r-high" style="margin-top:12px">0.82</div>
+            <div class="tier r-high">High</div>
+            <hr class="sec-rule" style="margin:20px 0">
+            <div class="lbl" style="margin-bottom:8px">Top contributors</div>
+            <ul class="shap">
+              <li>
+                <span class="bar" style="width:78%;background:var(--danger);opacity:.12"></span>
+                <span class="f">Prior admissions (3)</span><span class="w r-high">+0.21</span>
+              </li>
+              <li>
+                <span class="bar" style="width:52%;background:var(--danger);opacity:.12"></span>
+                <span class="f">Loop diuretics (3)</span><span class="w r-high">+0.14</span>
+              </li>
+              <li>
+                <span class="bar" style="width:41%;background:var(--danger);opacity:.12"></span>
+                <span class="f">Length of stay (12d)</span><span class="w r-high">+0.11</span>
+              </li>
+              <li>
+                <span class="bar" style="width:30%;background:var(--danger);opacity:.12"></span>
+                <span class="f">I50 — heart failure</span><span class="w r-high">+0.08</span>
+              </li>
+              <li>
+                <span class="bar" style="width:22%;background:var(--confirm);opacity:.12"></span>
+                <span class="f">Discharged home</span><span class="w r-low">−0.06</span>
+              </li>
+            </ul>
+            <hr class="sec-rule" style="margin:20px 0 12px">
+            <div class="prov">readmission-lr 0.3.1<br>scored 2026-09-19 06:12 UTC</div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:12px">
+              <span class="lbl">Coded entities</span>
+              <span class="badge badge-ok" style="margin-left:auto">12 / 12 validated</span>
+            </div>
+            <div class="meter" style="margin-bottom:12px"><span style="width:100%"></span></div>
+            <div class="stack" style="gap:8px">
+              <div class="cand valid"><span class="code">4603</span><span>Furosemide</span><span class="sim">RxNorm</span></div>
+              <div class="cand valid"><span class="code">20352</span><span>Carvedilol</span><span class="sim">RxNorm</span></div>
+              <div class="cand valid"><span class="code">I50.9</span><span>Heart failure</span><span class="sim">ICD-10</span></div>
+              <div class="cand valid"><span class="code">I25.5</span><span>Isch. cardiomyopathy</span><span class="sim">ICD-10</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. REVIEW QUEUE ============ -->
+  <section class="board">
+    <div class="board-label"><b>04</b> Review queue <i>— nothing is silently dropped</i></div>
+    <div class="screen">
+      <nav class="nav">
+        <span class="wordmark">Sihha<em>.</em></span>
+        <div class="nav-items">
+          <span class="nav-item">Triage</span>
+          <span class="nav-item active">Review queue</span>
+          <span class="nav-item">Cohorts</span>
+          <span class="nav-item">Settings</span>
+        </div>
+        <div class="nav-right"><span class="avatar">MW</span></div>
+      </nav>
+
+      <div class="sec" style="max-width:768px;margin:0 auto">
+        <div class="sec-head"><h2>Review queue</h2></div>
+        <p class="sec-sub">6 entities need a human decision. An entity whose code failed
+           validation, or whose span could not be located in the source text, is never
+           dropped or guessed.</p>
+        <hr class="sec-rule">
+      </div>
+
+      <div class="queue">
+        <div class="stack">
+
+          <div class="card">
+            <div class="row" style="margin-bottom:12px">
+              <span class="badge badge-fail">Code not found</span>
+              <span class="mono" style="font-size:12px;color:var(--text-muted)">PT-4447 · offset 1284–1301</span>
+            </div>
+            <div class="ctx">
+              &hellip; started on <span class="ent e-med" style="color:var(--text)">insulin glargine U-300</span>
+              at bedtime, titrated to effect &hellip;
+            </div>
+            <div class="lbl" style="margin:16px 0 8px">Retrieved candidates — RxNorm</div>
+            <div class="stack" style="gap:8px">
+              <div class="cand pick"><span class="code">1605101</span><span>Insulin glargine 300 UNT/ML</span><span class="sim">0.91</span></div>
+              <div class="cand"><span class="code">274783</span><span>Insulin glargine 100 UNT/ML</span><span class="sim">0.84</span></div>
+              <div class="cand"><span class="code">847232</span><span>Insulin glargine, unspecified</span><span class="sim">0.71</span></div>
+            </div>
+            <div class="row" style="margin-top:16px">
+              <button class="btn btn-primary" type="button">Accept 1605101</button>
+              <button class="btn btn-secondary" type="button">Search RxNorm</button>
+              <button class="btn btn-danger" type="button">Reject entity</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:12px">
+              <span class="badge badge-review">Span not located</span>
+              <span class="mono" style="font-size:12px;color:var(--text-muted)">PT-4456 · quote not matched</span>
+            </div>
+            <div class="ctx">
+              Model quoted <em>&ldquo;large volume paracentesis, 6L drained&rdquo;</em> —
+              no exact or whitespace-normalised match found in the source note.
+            </div>
+            <div class="lbl" style="margin:16px 0 8px">Nearest text in note</div>
+            <div class="ctx">
+              &hellip; underwent <span class="ent e-cond" style="color:var(--text)">large-volume
+              paracentesis</span> with 6 litres drained &hellip;
+            </div>
+            <div class="row" style="margin-top:16px">
+              <button class="btn btn-primary" type="button">Accept this span</button>
+              <button class="btn btn-secondary" type="button">Locate manually</button>
+              <button class="btn btn-danger" type="button">Reject entity</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:12px">
+              <span class="badge badge-review">Low confidence</span>
+              <span class="mono" style="font-size:12px;color:var(--text-muted)">PT-4468 · confidence 0.62</span>
+            </div>
+            <div class="ctx">
+              &hellip; likely <span class="ent e-cond" style="color:var(--text)">COPD exacerbation</span>,
+              though <span class="e-neg">asthma</span> not fully excluded &hellip;
+            </div>
+            <div class="lbl" style="margin:16px 0 8px">Retrieved candidates — ICD-10</div>
+            <div class="stack" style="gap:8px">
+              <div class="cand pick"><span class="code">J44</span><span>Other chronic obstructive pulmonary disease</span><span class="sim">0.88</span></div>
+              <div class="cand"><span class="code">J45</span><span>Asthma</span><span class="sim">0.54</span></div>
+            </div>
+            <div class="row" style="margin-top:16px">
+              <button class="btn btn-primary" type="button">Accept J44</button>
+              <button class="btn btn-secondary" type="button">Search ICD-10</button>
+              <button class="btn btn-danger" type="button">Reject entity</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+</body>
+</html>
