@@ -1,14 +1,29 @@
 # Sihha
 
-Clinical NLP middleware. Converts discharge summaries into structured, coded,
-OMOP-formatted data and produces explainable 30-day readmission risk scores.
+Clinical NLP middleware. Converts discharge summaries and narrative lab reports
+into structured, coded records and produces explainable 30-day readmission risk
+scores.
 
-Pipeline: **ingest → de-identify → extract → map codes → OMOP → predict → explain**,
-exposed via FastAPI and a React dashboard.
+Per document:
+
+| # | Step | Built with |
+|---|---|---|
+| 1 | Ingest a discharge summary or narrative lab report | PDF / text / CCD parsing |
+| 2 | De-identify — the 18 HIPAA identifiers, before anything else sees the text | Presidio + patterns + structural cues |
+| 3 | Extract a summary and structured entities, each with a source span | MedGemma 4B |
+| 4 | Assign codes — retrieve candidates, model selects, validate | RxNorm / ICD-10 lists + MedGemma |
+| 5 | Predict 30-day readmission risk from coded features | scikit-learn |
+| 6 | Explain the score | SHAP + React dashboard |
+
+**Two models, never overlapping.** MedGemma reads text; the risk model reads coded
+features. That separation is what makes the prediction explainable.
+
+MedGemma is self-hosted on GCP Cloud Run GPU. Nothing is sent to a third-party inference
+API — the data-handling note below is the reason.
 
 ## Data handling — read before running anything
 
-This project touches three corpora with different legal constraints:
+This project touches four data sources with different legal constraints:
 
 | Corpus | Governed by | Constraint |
 |---|---|---|
@@ -24,7 +39,14 @@ notebooks as well as production code, and it includes using MIMIC notes as
 few-shot examples in a prompt — that is still sending MIMIC to a third party.
 
 `Settings.allows_external_inference` enforces this in code: it returns `False`
-for any non-synthetic data source regardless of configuration.
+for any non-synthetic data source regardless of configuration. Running MedGemma
+locally is what satisfies the constraint — the architecture follows from the DUA,
+not the other way round.
+
+**The DUA also prohibits exposing MIMIC to non-credentialed people.** That makes
+deployment a data-handling question, not just an ops one: a publicly reachable
+dashboard rendering MIMIC notes is a violation. Any public demo serves **synthetic
+data only**, and MIMIC-backed views sit behind authentication.
 
 MIMIC and n2c2 are **de-identified** corpora. During development the binding
 constraint is therefore the DUA, not HIPAA. The HIPAA posture is built ahead of
@@ -32,14 +54,31 @@ a design partner, not because these datasets require it.
 
 ## Setup
 
-Python is pinned to `>=3.11,<3.13`. spaCy's 3.13/3.14 wheels are unreliable
-and scispaCy trails spaCy's wheel availability.
+Python is pinned to `>=3.11,<3.13`. spaCy's 3.13/3.14 wheels are unreliable, and
+Presidio pulls spaCy in transitively for its NER recognizers.
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -e ".[dev]"
 ```
+
+### Model runtime
+
+Inference runs on **GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero) —
+roughly 27 GPU-hours across development, about $18. A GCP project is needed anyway for
+MIMIC-IV access, so clinical text never leaves the environment it was credentialed to.
+
+Local [Ollama](https://ollama.com) is fine for smoke tests on synthetic data:
+
+```bash
+ollama pull medgemma-4b-it
+```
+
+Latency is **measured, not estimated**. The <30s gate was set when the pipeline was
+rules-based at 72 ms/doc; an SLM pass is orders of magnitude slower. For a batch
+architecture throughput is the operative number, and cold start is excluded since it
+amortises across a run.
 
 ## Access prerequisites
 
@@ -51,9 +90,14 @@ These gate all real-data work and each takes days to weeks. Apply in parallel.
    added to the BigQuery/GCS access list.
 2. **Harvard DBMI Data Portal** — separate DUA for the n2c2 2014
    de-identification challenge corpus. Independent queue from PhysioNet.
-3. **OHDSI ATHENA** — vocabulary bundle (RxNorm, ICD10CM, SNOMED + core
-   tables). A free UMLS account is needed for some vocabularies.
-4. **GCP** — project plus signed BAA, before any client PHI.
+3. **GCP** — MIMIC-IV data access via BigQuery, and Cloud Run GPU for inference. Not the
+   serving tier, which is Railway + Vercel. A signed BAA is needed before any client PHI,
+   whenever that arrives.
+
+Reference code lists (ICD-10-CM from CMS, RxNorm from NLM) are free downloads needing no
+account, so they gate nothing. The OHDSI ATHENA vocabulary bundle and its UMLS account are
+**not** required — codes are assigned by searching those lists for candidates and having the
+model select one, rather than by a text-to-concept mapping engine.
 
 ### Why n2c2 is required
 
@@ -67,9 +111,15 @@ into MIMIC's `___` slots provides an in-distribution secondary set.
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | 0.994 synthetic; 17/18 categories at 1.000 |
-| Extraction F1 (meds, diagnoses) | ≥ 0.85 | `eval/extraction_eval.py` | not built |
-| Readmission AUC | ≥ 0.70 | `eval/model_eval.py` | not built |
-| End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | not built |
+| Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | not built |
+| Readmission AUC | ≥ 0.70 | `eval/model_eval.py` | not built — blocked on PhysioNet |
+| End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID; SLM pass not yet measured |
+
+The readmission model cannot be developed against the synthetic corpus — it carries
+no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains
+and evaluates on MIMIC-IV, which is why that row is blocked rather than merely
+unbuilt.
 
 ### De-identification: current state
 
