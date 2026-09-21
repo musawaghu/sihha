@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-Sihha is a clinical NLP middleware platform that converts unstructured clinical text (discharge summaries, narrative lab reports) into structured, coded, HIPAA-compliant data — enabling hospitals and health systems to run risk prediction and analytics on data that currently sits unusable in free text.
+Sihha is a clinical NLP middleware platform that converts unstructured clinical text (discharge summaries, radiology reports) into structured, coded, HIPAA-compliant data — enabling hospitals and health systems to run risk prediction and analytics on data that currently sits unusable in free text.
 
 **The goal:** turn a clinical document a machine cannot use into coded data it can, then predict something useful from it and show the reasoning.
 
@@ -16,7 +16,7 @@ Sihha is a clinical NLP middleware platform that converts unstructured clinical 
 
 | # | Step | Built with |
 |---|---|---|
-| 1 | **Ingest** a discharge summary or narrative lab report | PDF / text / CCD parsing |
+| 1 | **Ingest** a discharge summary or radiology report | PDF / text / CCD parsing |
 | 2 | **De-identify** — remove the 18 HIPAA identifiers before anything else sees the text | Rules + patterns, not a language model |
 | 3 | **Extract** a narrative summary plus structured entities — medications, diagnoses, lab findings — each with a source span | MedGemma, a self-hosted medical SLM |
 | 4 | **Assign codes** — retrieve RxNorm/ICD-10 candidates, let the model pick, validate the pick | Reference code lists + MedGemma |
@@ -100,7 +100,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 ## 5. MVP Scope
 
 ### In scope
-1. **Ingestion** — accept discharge summaries and narrative lab reports (pathology, radiology, microbiology) in plain text, PDF, or CCD/C-CDA (XML). Processed in batch for MVP; CCD/C-CDA support matches what Epic and most major EHRs export natively
+1. **Ingestion** — accept discharge summaries and radiology reports in plain text, PDF, or CCD/C-CDA (XML). Processed in batch for MVP; CCD/C-CDA support matches what Epic and most major EHRs export natively
 2. **De-identification** — pseudonymize the 18 HIPAA identifiers before any downstream processing, including before the text reaches the SLM; reversible only within the client's own environment
 3. **SLM extraction and summarization** — a self-hosted medical small language model produces two outputs per document: a narrative summary for a clinician to read, and structured entities (medications, diagnoses, lab findings) with assertion status and a source-text span each
 4. **Code assignment** — candidate codes are retrieved from RxNorm/ICD-10 reference lists by searching their descriptions, the SLM selects the correct one, and the selection is validated. Retrieval rather than recall: small models generate wrong-but-valid codes at high rates, which validation alone cannot catch
@@ -110,7 +110,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 8. **FastAPI backend** — exposes extraction and prediction results via API for integration into existing hospital systems
 
 ### Explicitly out of scope for MVP
-- General clinical notes such as progress notes (discharge summaries and narrative lab reports only)
+- General clinical notes such as progress notes (discharge summaries and radiology reports only)
 - Structured numeric lab values — already LOINC-coded in source systems, so they need trending, not a language model
 - OMOP CDM storage (see §8 — coded JSON now; OMOP becomes an export in Phase 2)
 - ATHENA / UMLS vocabulary loading — validation uses flat reference code lists instead
@@ -127,7 +127,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 ## 6. Functional Requirements
 
 ### 6.1 Ingestion
-- FR-1: System shall ingest discharge summaries and narrative lab reports (PDF, plain text, and CCD/C-CDA). MVP ingests in batch; authenticated per-document upload is a pilot-phase capability
+- FR-1: System shall ingest discharge summaries and radiology reports (PDF, plain text, and CCD/C-CDA). MVP ingests in batch; authenticated per-document upload is a pilot-phase capability
 - FR-2: System shall validate document format and reject malformed/unsupported files with a clear error
 
 ### 6.2 De-identification
@@ -139,7 +139,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 - FR-6: System shall extract medication mentions, including drug name, dosage, and frequency where present
 - FR-7: System shall extract diagnosis/condition mentions with assertion status — negated, uncertain, historical, hypothetical, or family — so that "no evidence of pneumonia" is not persisted as a positive diagnosis
 - FR-8: System shall attach a confidence score to each extracted entity
-- FR-20: System shall extract findings from narrative lab reports (pathology, radiology, microbiology)
+- FR-20: System shall extract findings from radiology reports. Pathology and microbiology reports are out of scope for MVP: MIMIC-IV-Note publishes only discharge and radiology notes, so there is no real data to evaluate them against
 - FR-21: Every extracted entity shall carry character offsets into its source document. Where an entity cannot be located in the source text, it shall be routed to human review rather than persisted with a guessed or absent span
 - FR-24: System shall produce a narrative summary per document, generated conditioned on the extracted entities. The summary is clinician-review material only — it shall never feed the risk model, so that a summary error cannot contaminate a prediction
 - FR-25: System shall flag any medication or condition named in the summary that is absent from the extracted entity list, as a groundedness check
@@ -258,7 +258,7 @@ Steps 2–5 need no credentialed data and can start immediately. Step 1's n2c2 v
 
 ### Phase 2: Extend the analytics core
 - **OMOP CDM export** — a view over coded records, for design partners who want data landing in a standard model
-- Expand document types: general clinical notes and structured lab values (beyond discharge summaries and narrative lab reports)
+- Expand document types: general clinical notes, pathology and microbiology reports, and structured lab values (beyond discharge summaries and radiology reports)
 - Add SNOMED-CT and LOINC mapping, and full ATHENA vocabulary loading (extending beyond validated RxNorm/ICD-10)
 - Full 4th/5th-digit ICD-10 specificity, required by the billing vertical below
 - Add allergy extraction

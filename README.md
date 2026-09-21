@@ -1,6 +1,6 @@
 # Sihha
 
-Clinical NLP middleware. Converts discharge summaries and narrative lab reports
+Clinical NLP middleware. Converts discharge summaries and radiology reports
 into structured, coded records and produces explainable 30-day readmission risk
 scores.
 
@@ -8,7 +8,7 @@ Per document:
 
 | # | Step | Built with |
 |---|---|---|
-| 1 | Ingest a discharge summary or narrative lab report | PDF / text / CCD parsing |
+| 1 | Ingest a discharge summary or radiology report | PDF / text / CCD parsing |
 | 2 | De-identify — the 18 HIPAA identifiers, before anything else sees the text | Presidio + patterns + structural cues |
 | 3 | Extract a summary and structured entities, each with a source span | MedGemma 4B |
 | 4 | Assign codes — retrieve candidates, model selects, validate | RxNorm / ICD-10 lists + MedGemma |
