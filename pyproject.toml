@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sihha"
 version = "0.1.0"
-description = "Clinical NLP middleware: unstructured clinical text to structured, coded, OMOP-formatted data"
+description = "Clinical NLP middleware: clinical notes to de-identified summaries, coded entities, and explainable readmission risk"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 
