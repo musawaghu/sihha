@@ -21,36 +21,58 @@ features. That separation is what makes the prediction explainable.
 MedGemma is self-hosted on GCP Cloud Run GPU. Nothing is sent to a third-party inference
 API — the data-handling note below is the reason.
 
+**Status: academic project.** Built and evaluated on research-licensed datasets.
+Commercial use waits until a lawyer has reviewed their licences — see
+[Licensing](#licensing-and-commercial-use).
+
 ## Data handling — read before running anything
 
-This project touches four data sources with different legal constraints:
+This project touches these data sources, each with different legal constraints:
 
 | Corpus | Governed by | Constraint |
 |---|---|---|
 | Synthetic | none | Generated locally. Safe to commit? **No** — keep under `data/`, which is gitignored, to avoid it being mistaken for real data. |
-| MIMIC-IV | PhysioNet Credentialed DUA | No redistribution. **No third-party model APIs** — see below. |
-| n2c2 2014 | Harvard DBMI DUA | No redistribution. |
+| n2c2 (2009, 2010, 2011, 2014, 2018) | Harvard DBMI DUA | Per-user access, no redistribution. **No third-party model APIs** — see below. |
+| Indiana University chest X-ray reports | NLM Open-i terms | Radiology development set. Do not share outside the research group; credit the National Library of Medicine. |
+| UCI Diabetes 130-US Hospitals | CC BY 4.0 | Structured readmission data, no text. Attribution only. |
+| MIMIC-IV | PhysioNet Credentialed DUA | **Deferred** for the academic phase. Research use only. |
 | Client data | HIPAA + BAA | PHI. BAA must be signed before processing. |
 
-**The PhysioNet DUA prohibits sending MIMIC text through third-party APIs**
-(OpenAI, Anthropic, Gemini and similar); PhysioNet's guidance strongly
-recommends locally deployed models instead. This applies to scripts and
-notebooks as well as production code, and it includes using MIMIC notes as
-few-shot examples in a prompt — that is still sending MIMIC to a third party.
+**No restricted text goes through third-party model APIs** (OpenAI, Anthropic,
+Gemini and similar). The n2c2 DUA and the Indiana terms both forbid sharing the
+data, and sending a note to someone else's model API is sharing it. This applies to
+scripts and notebooks as well as production code, and it includes using real notes
+as few-shot examples in a prompt.
 
 `Settings.allows_external_inference` enforces this in code: it returns `False`
-for any non-synthetic data source regardless of configuration. Running MedGemma
-locally is what satisfies the constraint — the architecture follows from the DUA,
-not the other way round.
+for any non-synthetic data source regardless of configuration, and the model
+client refuses any endpoint that is not localhost or Cloud Run. Self-hosting
+MedGemma is what satisfies the constraint — the architecture follows from the
+data terms, not the other way round.
 
-**The DUA also prohibits exposing MIMIC to non-credentialed people.** That makes
-deployment a data-handling question, not just an ops one: a publicly reachable
-dashboard rendering MIMIC notes is a violation. Any public demo serves **synthetic
-data only**, and MIMIC-backed views sit behind authentication.
+**Restricted text is never shown publicly.** n2c2 access is per user under a signed
+DUA, and the Indiana reports may not leave the research group, so a publicly
+reachable dashboard rendering either is a violation. Any public demo serves
+**synthetic data only**; views over real corpora sit behind authentication.
 
-MIMIC and n2c2 are **de-identified** corpora. During development the binding
-constraint is therefore the DUA, not HIPAA. The HIPAA posture is built ahead of
-a design partner, not because these datasets require it.
+n2c2 and the Indiana reports are **de-identified** corpora. During development the
+binding constraint is therefore the data terms, not HIPAA. The HIPAA posture is
+built ahead of a design partner, not because these datasets require it.
+
+### Licensing and commercial use
+
+Sihha stays academic until a lawyer reviews every licence below. What is known:
+
+- **Usable commercially:** MedGemma (Google's Health AI Developer Foundations
+  terms, with a prohibited-use policy and regulatory obligations), ICD-10-CM and
+  RxNorm Prescribable (free public releases), UCI Diabetes 130 (CC BY 4.0), and
+  the open-source libraries.
+- **Research or evaluation only:** n2c2 — its company-user DUA allows evaluating
+  tools but not building the data into products. The Indiana reports may not be
+  redistributed. MIMIC-IV is research-only, and publishing results from it
+  obliges releasing the code that produced them.
+
+So nothing *trained* on n2c2 or the Indiana reports ships in a commercial product.
 
 ## Setup
 
@@ -63,11 +85,29 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
+Code assignment needs a local index built from two free downloads — the CMS
+ICD-10-CM "Code Descriptions in Tabular Order" zip and NLM's RxNorm "Current
+Prescribable Content" (no UMLS licence). Unzip `icd10cm_order_<year>.txt` and
+`rrf/RXNCONSO.RRF` into `data/vocab/`, then:
+
+```bash
+python scripts/build_code_index.py     # writes data/vocab/codes.sqlite
+python eval/verify_codes.py            # checks the synthetic corpus's gold codes
+```
+
+With `SIHHA_LLM_ENDPOINT` set (see `.env.example`), run the pipeline or its eval:
+
+```bash
+python scripts/run_pipeline.py --input data/synthetic/corpus.jsonl --out data/results/synthetic.jsonl
+python eval/extraction_eval.py --limit 50
+```
+
 ### Model runtime
 
 Inference runs on **GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero) —
-roughly 27 GPU-hours across development, about $18. A GCP project is needed anyway for
-MIMIC-IV access, so clinical text never leaves the environment it was credentialed to.
+roughly 27 GPU-hours across development, about $18. The weights run on rented hardware
+Sihha controls, so no text reaches a vendor's model API. Before running n2c2 text there,
+confirm the DUA allows processing on your own cloud account; if not, use a local GPU.
 
 Local [Ollama](https://ollama.com) is fine for smoke tests on synthetic data:
 
@@ -82,17 +122,19 @@ amortises across a run.
 
 ## Access prerequisites
 
-These gate all real-data work and each takes days to weeks. Apply in parallel.
+Only the n2c2 request has a queue (days to weeks), so send it first.
 
-1. **PhysioNet** — account, CITI "Data or Specimens Only Research" training,
-   credentialing, then sign the DUA for MIMIC-IV *and* MIMIC-IV-Note v2.2
-   separately. Afterwards request GCP cloud access from the project page to be
-   added to the BigQuery/GCS access list.
-2. **Harvard DBMI Data Portal** — separate DUA for the n2c2 2014
-   de-identification challenge corpus. Independent queue from PhysioNet.
-3. **GCP** — MIMIC-IV data access via BigQuery, and Cloud Run GPU for inference. Not the
-   serving tier, which is Railway + Vercel. A signed BAA is needed before any client PHI,
-   whenever that arrives.
+1. **Harvard DBMI Data Portal** — one account, a DUA per dataset. Request together:
+   n2c2 2014 (gold PHI), i2b2 2010 (conditions), n2c2 2011 (UPMC radiology reports)
+   and n2c2 2018 (medications). 2018 is built from MIMIC-III notes and may also need
+   PhysioNet credentialing; if so, use i2b2 2009 for medications instead. The portal
+   was reported unavailable, with registration closed, from late July 2026.
+2. **Indiana University chest X-ray reports** — free from NLM Open-i, no account.
+3. **UCI Diabetes 130-US Hospitals** — free from the UCI Machine Learning Repository.
+4. **GCP** — Cloud Run GPU for inference. Not the serving tier, which is Railway +
+   Vercel. A signed BAA is needed before any client PHI, whenever that arrives.
+
+MIMIC-IV (PhysioNet) is deferred for the academic phase.
 
 Reference code lists (ICD-10-CM from CMS, RxNorm from NLM) are free downloads needing no
 account, so they gate nothing. The OHDSI ATHENA vocabulary bundle and its UMLS account are
@@ -101,25 +143,27 @@ model select one, rather than by a text-to-concept mapping engine.
 
 ### Why n2c2 is required
 
-MIMIC-IV-Note is already de-identified — PHI is replaced with `___`. There is
-no gold PHI in it, so it cannot measure de-identification recall against the
-≥0.99 gate. n2c2 2014 provides gold PHI annotations; synthetic PHI re-injected
-into MIMIC's `___` slots provides an in-distribution secondary set.
+Synthetic recall is self-graded: the generator and the recognizers share an
+author. n2c2 2014 provides human gold PHI annotations on real discharge
+summaries, which makes it the only benchmark that can decide whether
+de-identification clears the ≥0.99 gate.
 
 ## Evaluation gates
 
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | 0.994 synthetic; 17/18 categories at 1.000 |
-| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | not built |
-| Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | not built |
-| Readmission AUC | ≥ 0.70 | `eval/model_eval.py` | not built — blocked on PhysioNet |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | built; not yet run against MedGemma |
+| Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
+| Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | not built — data is a free download |
 | End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID; SLM pass not yet measured |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains
-and evaluates on MIMIC-IV, which is why that row is blocked rather than merely
-unbuilt.
+and evaluates on UCI Diabetes 130-US Hospitals, whose best published baseline is
+0.667 AUROC — hence the 0.66 gate. That dataset is structured codes for diabetic
+patients (1999–2008), not notes, so its AUROC measures the risk model rather than
+the notes-to-risk path end to end.
 
 ### De-identification: current state
 

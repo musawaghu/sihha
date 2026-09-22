@@ -1,8 +1,8 @@
 # Product Requirements Document: Sihha
 
 **Document owner:** Musa
-**Status:** Draft v1.0
-**Last updated:** August 2026
+**Status:** Draft v1.1 — academic phase
+**Last updated:** September 2026
 
 ---
 
@@ -26,15 +26,16 @@ Sihha is a clinical NLP middleware platform that converts unstructured clinical 
 
 Two models do the work, and they never overlap: **MedGemma reads text**, the **risk model reads coded features**. Keeping them separate is what makes the prediction explainable — a generative model cannot produce calibrated, attributable feature contributions.
 
+**Current phase: academic.** Sihha is built and evaluated as an academic project on research-licensed datasets (§9 lists them). Commercial use waits until a lawyer has reviewed those licences. The business sections below (§3 business goals, §4b) describe the intended product, not current activity.
+
 **Phased approach:** Sihha's MVP is deliberately analytics-first — structured extraction, coding, and explainable risk prediction on deterministic, auditable pipelines. A conversational AI assistant / RAG layer over clinical data is a deliberate Phase 2 capability, introduced only after the extraction and prediction pipeline has earned trust with a design partner. This sequencing is a product decision, not a resourcing constraint: RAG over clinical notes carries hallucination and liability risk that is harder to justify to a hospital's compliance function before Sihha has an established track record on the more deterministic analytics layer.
 
 **Infrastructure:** documents are processed in **batch** and results precomputed; the serving tier only reads them. Nothing is computed on request, which is honest to Sihha's analytics-first purpose.
 
-- **Compute — GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero). A GCP project is required regardless for MIMIC-IV access, so clinical text never leaves the environment it was credentialed to. Roughly 27 GPU-hours across development, about $18.
-- **Data access — GCP BigQuery.** MIMIC-IV cloud access is available exclusively via GCP.
+- **Compute — GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero). Self-hosted weights on rented hardware, so no text goes to a vendor's model API. Roughly 27 GPU-hours across development, about $18.
 - **Serving — Railway** (Postgres + FastAPI) **and Vercel** (React dashboard), roughly \$5/month. No GPU in the serving path.
 
-GCP is therefore the compute and data-access platform, but deliberately **not** the serving tier. HIPAA-eligible hosting becomes a requirement when a design partner's real PHI arrives — a post-pilot migration, not an MVP one (see §7).
+GCP is therefore the compute platform, but deliberately **not** the serving tier. HIPAA-eligible hosting becomes a requirement when a design partner's real PHI arrives — a post-pilot migration, not an MVP one (see §7).
 
 ---
 
@@ -51,6 +52,7 @@ Health systems know this is a problem (evidenced by large payers like CVS active
 ## 3. Goals & Success Metrics
 
 ### Business goals
+*Deferred until the licensing review. During the academic phase, progress is measured by the product metrics below.*
 - Land one design partner (mid-size hospital system or health plan) for a paid pilot within 6 months
 - Demonstrate a measurable accuracy improvement over manual chart review for a single use case (readmission risk)
 - Establish a repeatable, compliant onboarding process (BAA + data pipeline setup) that takes weeks, not months
@@ -60,7 +62,7 @@ Health systems know this is a problem (evidenced by large payers like CVS active
 |---|---|
 | Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set |
 | De-identification recall (PHI caught) | ≥ 0.99 (false negatives are the highest-risk failure mode) |
-| Readmission risk model AUC | ≥ 0.70 (competitive with published 30-day readmission baselines) |
+| Readmission risk model AUC | ≥ 0.66 on UCI Diabetes 130-US Hospitals — the best published baseline there (XGBoost, 0.667). The earlier 0.70 target assumed MIMIC-IV features |
 | End-to-end processing latency per document | < 30 seconds. To be measured, not estimated — this target was set for a rules-based pipeline running at 72 ms/doc, and an SLM pass is orders of magnitude slower. For a batch architecture, throughput is the operative number. |
 | Pilot design partner onboarded | 1 within 6 months of MVP completion |
 
@@ -105,7 +107,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 3. **SLM extraction and summarization** — a self-hosted medical small language model produces two outputs per document: a narrative summary for a clinician to read, and structured entities (medications, diagnoses, lab findings) with assertion status and a source-text span each
 4. **Code assignment** — candidate codes are retrieved from RxNorm/ICD-10 reference lists by searching their descriptions, the SLM selects the correct one, and the selection is validated. Retrieval rather than recall: small models generate wrong-but-valid codes at high rates, which validation alone cannot catch
 5. **Coded structured storage** — persist validated, coded entities as structured records in Postgres, each traceable to its source document and model version
-6. **30-day readmission risk model** — a single, simple predictive model (logistic regression or gradient boosting) trained on the coded structured features
+6. **30-day readmission risk model** — a single, simple predictive model (logistic regression or gradient boosting) trained on coded structured features. The academic phase trains it on UCI Diabetes 130-US Hospitals, the only free readmission dataset with real outcomes
 7. **Explainable AI dashboard** — web dashboard showing, per patient: extracted entities with source-text highlighting, risk score, and the top features driving that score (SHAP values)
 8. **FastAPI backend** — exposes extraction and prediction results via API for integration into existing hospital systems
 
@@ -139,7 +141,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 - FR-6: System shall extract medication mentions, including drug name, dosage, and frequency where present
 - FR-7: System shall extract diagnosis/condition mentions with assertion status — negated, uncertain, historical, hypothetical, or family — so that "no evidence of pneumonia" is not persisted as a positive diagnosis
 - FR-8: System shall attach a confidence score to each extracted entity
-- FR-20: System shall extract findings from radiology reports. Pathology and microbiology reports are out of scope for MVP: MIMIC-IV-Note publishes only discharge and radiology notes, so there is no real data to evaluate them against
+- FR-20: System shall extract findings from radiology reports. Development uses the Indiana University chest X-ray reports (NLM Open-i); the benchmark is the UPMC radiology reports in the n2c2 2011 corpus. Pathology and microbiology reports are out of scope for MVP, to be added once radiology is validated
 - FR-21: Every extracted entity shall carry character offsets into its source document. Where an entity cannot be located in the source text, it shall be routed to human review rather than persisted with a guessed or absent span
 - FR-24: System shall produce a narrative summary per document, generated conditioned on the extracted entities. The summary is clinician-review material only — it shall never feed the risk model, so that a summary error cannot contaminate a prediction
 - FR-25: System shall flag any medication or condition named in the summary that is absent from the extracted entity list, as a groundedness check
@@ -175,7 +177,7 @@ Two pricing structures are under consideration, not mutually exclusive:
 
 | Category | Requirement |
 |---|---|
-| **Compliance** | Signed BAA and HIPAA-eligible hosting required before any *client* PHI is processed. Not required during development: MIMIC-IV and n2c2 are de-identified corpora governed by their DUAs, not by HIPAA. Railway's BAA sits on its Enterprise tier behind a $1,000/mo minimum spend, so HIPAA-eligible hosting is a post-pilot migration to be funded by a signed pilot |
+| **Compliance** | Signed BAA and HIPAA-eligible hosting required before any *client* PHI is processed. Not required during development: n2c2 and the Indiana University reports are de-identified corpora governed by their data use terms, not by HIPAA. Railway's BAA sits on its Enterprise tier behind a $1,000/mo minimum spend, so HIPAA-eligible hosting is a post-pilot migration to be funded by a signed pilot |
 | **Security** | Encryption at rest and in transit; role-based access control; full audit logging of all PHI access |
 | **Auditability** | Every extraction, code assignment, and prediction must be traceable to a model version, input document, and source text span for compliance review |
 | **Latency** | End-to-end document processing under 30 seconds, measured on the deployment host. Batch throughput is reported alongside it and is the operative number for MVP; cold start is excluded, since it amortises across a run |
@@ -194,7 +196,7 @@ Ingestion → De-identification → SLM extraction → Code validation (RxNorm/I
 
 **Canonical data model:** coded structured records in Postgres — RxNorm/ICD-10 codes assigned by retrieval-and-selection, with source spans and model provenance. FHIR/CCD remain accepted ingest formats. OMOP CDM is no longer the internal model; it becomes an *export* in Phase 2 if a design partner asks for it, which is a view over coded data rather than a re-architecture.
 
-**Model strategy:** **MedGemma 4B**, locally hosted, quantized to Q4_K_M GGUF and served through Ollama. Chosen over the alternatives on three grounds: a 128K context window that fits a full discharge summary, training on clinical and EHR text rather than literature, and Health AI Developer Foundations terms that permit commercial use.
+**Model strategy:** **MedGemma 4B**, self-hosted. Chosen over the alternatives on three grounds: a 128K context window that fits a full discharge summary, training on clinical and EHR text rather than literature, and Health AI Developer Foundations terms that permit commercial use.
 
 Rejected alternatives, recorded so the decision isn't relitigated:
 - **BioMistral-7B** — a 2,048-token context truncates most discharge summaries, it was pretrained on PubMed literature rather than clinical notes, and its authors explicitly advise against production deployment.
@@ -223,13 +225,16 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 |---|---|
 | De-identification false negatives (missed PHI) | Requires rigorous validation against a labeled test set before any pilot; err toward over-redaction in v1 |
 | Long enterprise sales cycles | Target a single high-value use case and a design partner relationship rather than a broad sales motion at MVP stage |
-| Getting real clinical text to train/validate on | Need a BAA-backed data partnership or a public/synthetic clinical text dataset (e.g., MIMIC-IV) to bootstrap before a design partner is signed |
+| Getting real clinical text to train/validate on | Need a BAA-backed data partnership or a public/synthetic clinical text dataset (n2c2, the Indiana University reports) to bootstrap before a design partner is signed |
 | Incumbent EHR vendors building this natively | Differentiate on multi-EHR interoperability and compliance-first design rather than competing on breadth |
 | Model accuracy on real-world messy notes vs. benchmark datasets | Plan for a human-in-the-loop review step during pilot phase; don't fully automate decision-making at MVP stage |
-| ~~Open question: initial training/validation data source~~ **Resolved** | Three corpora, each with a distinct job: **synthetic** (generated locally) for development iteration; **n2c2 2014** (Harvard DBMI DUA) for gold PHI annotations — this is the benchmark that decides de-identification production readiness; **MIMIC-IV + MIMIC-IV-Note v2.2** (PhysioNet Credentialed DUA, via GCP/BigQuery) for in-distribution clinical text, with synthetic PHI re-injected into its `___` slots as a secondary de-ID set. Design partner data under BAA is a pilot-phase input, not an MVP one. Note both DUAs prohibit sending text to third-party model APIs, which forces local model deployment for anything touching MIMIC or n2c2. |
+| ~~Open question: initial training/validation data source~~ **Resolved (revised September 2026)** | Each source has one job. **Synthetic** (generated locally) for development. **n2c2** (Harvard DBMI DUA) for the benchmarks: 2014 gold PHI for de-identification, i2b2 2010 for conditions, 2018 for medications (or i2b2 2009 if 2018 turns out to need PhysioNet credentialing, since it is built from MIMIC-III notes), and the 2011 corpus's UPMC radiology reports. **Indiana University chest X-ray reports** (NLM Open-i, free) for radiology development. **UCI Diabetes 130-US Hospitals** (CC BY 4.0, free) for the readmission model. **MIMIC-IV is deferred**: credentialing is heavy and its licence is research-only; revisit it for notes linked to readmission outcomes, which no other public source offers. Design partner data under BAA is a pilot-phase input. No restricted text may go to a third-party model API. |
 | Epic integration expectations | MVP supports Epic-compatible file formats (CCD/C-CDA, FHIR) rather than native Epic API integration — confirm this is sufficient for early design partner conversations, or whether a pilot partner will require deeper Epic connectivity sooner than planned |
 | Pricing model validation | Usage-based vs. subscription pricing is untested with real buyers — validate willingness to pay and preferred billing structure during design partner conversations |
-| **PhysioNet DUA forbids exposing MIMIC to non-credentialed people** | A publicly reachable dashboard rendering MIMIC notes would violate the DUA. Any public demo serves **synthetic data only**; MIMIC-backed views sit behind authentication. This is the sharpest constraint introduced by moving to a hosted dashboard |
+| **Dataset terms forbid showing restricted text publicly** | n2c2 access is per user under a signed DUA, and the Indiana reports may not leave the research group, so a publicly reachable dashboard rendering either is a violation. Any public demo serves **synthetic data only**; views over real corpora sit behind authentication |
+| **Commercial use of the datasets** | Keep Sihha academic until a lawyer reviews every licence. What is known: MedGemma's HAI-DEF terms allow commercial use; ICD-10-CM and RxNorm Prescribable are free; UCI Diabetes 130 is CC BY 4.0; n2c2's company-user DUA allows evaluating tools but not building the data into products; the Indiana reports may not be redistributed. Nothing trained on n2c2 or the Indiana reports ships in a commercial product |
+| **Risk model trains on different data than it scores** | UCI Diabetes 130 is structured codes (ICD-9) for diabetic patients, 1999–2008; Sihha scores ICD-10 categories extracted from notes. Features are defined on condition groups both code sets map into, via the free CMS ICD-9/ICD-10 crosswalk (GEMs). UCI AUROC measures the model, not the notes-to-risk path end to end; no public dataset except MIMIC links notes to readmission outcomes |
+| **n2c2 portal availability** | Reported "Temporarily Unavailable" with registration closed since late July 2026. Synthetic data and the Indiana reports keep development moving; only the benchmarks wait |
 | LLM code assignment accuracy at full ICD-10 specificity | Known to degrade at the 4th/5th digit. Mitigated by validating every code against a reference list, routing failures to human review, and requiring only 3-character categories for risk features — `I50` vs `I50.9` does not move a readmission score |
 | Prompt injection via ingested clinical text | Newly live now that a model reads ingested documents. Strict output schema, validation before persistence, and no interpolation of model output into downstream prompts or queries |
 | Summarization is a commodity | Epic ships native note summarization, and any team can pipe a note through an LLM. The defensible layer is **coded, validated, joinable output** — which is the reason RxNorm/ICD-10 survived the decision to drop OMOP |
@@ -240,17 +245,17 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 
 ## 10. Milestones (Indicative)
 
-1. **Done:** De-identification pipeline — 0.994 span recall on synthetic, 17/18 categories at 1.000, 72 ms/doc. Remaining: realistic surrogates in place of opaque tokens (so redacted text stays in-distribution for the SLM), a geographic-recall gazetteer (currently 0.966), and validation against n2c2 gold PHI
-2. **Weeks 1–2:** Local model runtime — MedGemma via Ollama, structured-output client, local-endpoint enforcement
-3. **Weeks 3–6:** SLM extraction stage (medications, diagnoses, lab findings) with source-span resolution and assertion status
-4. **Weeks 7–8:** Code generation + reference-list validation, review queue for failures
-5. **Weeks 9–10:** Extraction evaluation harness against the ≥0.85 F1 gate
-6. **Weeks 11–14:** Readmission risk model + SHAP explainability — **blocked on PhysioNet credentialing**, since the synthetic corpus carries no outcome labels and cannot be used for this
+1. **Done:** De-identification pipeline — 0.994 span recall on synthetic, 17/18 categories at 1.000, realistic surrogates with per-document date shifting. Remaining: a geographic-recall gazetteer (currently 0.966) and validation against n2c2 gold PHI
+2. **Built, awaiting a model endpoint:** Model runtime — structured-output client, self-hosted-endpoint enforcement
+3. **Built, awaiting a model endpoint:** SLM extraction stage (medications, diagnoses, lab findings) with source-span resolution and assertion status
+4. **Built, awaiting a model endpoint:** Retrieve-then-select code assignment, review queue for failures
+5. **Built, awaiting a model endpoint:** Extraction evaluation harness against the ≥0.85 F1 gate
+6. **Next:** Readmission risk model + SHAP explainability, trained on UCI Diabetes 130-US Hospitals — a free download, so nothing blocks it
 7. **Weeks 15–18:** FastAPI backend and dashboard; deploy to Railway + Vercel
 8. **Weeks 19–20:** End-to-end testing, security review
 9. **Week 21+:** Design partner outreach and pilot onboarding
 
-Steps 2–5 need no credentialed data and can start immediately. Step 1's n2c2 validation and step 6 both sit behind external access queues — apply in parallel, early.
+Only the n2c2 benchmarks sit behind an access queue. Everything else runs on synthetic data or free downloads.
 
 ---
 
@@ -258,6 +263,7 @@ Steps 2–5 need no credentialed data and can start immediately. Step 1's n2c2 v
 
 ### Phase 2: Extend the analytics core
 - **OMOP CDM export** — a view over coded records, for design partners who want data landing in a standard model
+- **MIMIC-IV** — revisit for readmission outcomes linked to real notes, which would let the risk model train on the same kind of features it scores
 - Expand document types: general clinical notes, pathology and microbiology reports, and structured lab values (beyond discharge summaries and radiology reports)
 - Add SNOMED-CT and LOINC mapping, and full ATHENA vocabulary loading (extending beyond validated RxNorm/ICD-10)
 - Full 4th/5th-digit ICD-10 specificity, required by the billing vertical below
