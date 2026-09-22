@@ -48,7 +48,7 @@ class Pipeline:
         index = CodeIndex(index_path)
         model = client if client is not None else MedGemmaClient(settings)
         return cls(
-            Deidentifier(salt=salt),
+            Deidentifier(salt=salt, drug_names=index.drug_names),
             Extractor(model, lexicon=index.lexicon),
             CodeAssigner(index, model),
         )

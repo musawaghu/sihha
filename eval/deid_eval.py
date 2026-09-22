@@ -42,6 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from sihha.coding.lookup import CodeIndex  # noqa: E402
 from sihha.domain import PHICategory  # noqa: E402
 from sihha.pipeline.stages.deid import Deidentifier  # noqa: E402
 
@@ -96,9 +97,11 @@ def _coverage(
 
 
 def evaluate(
-    corpus_path: Path, limit: int | None = None
+    corpus_path: Path,
+    limit: int | None = None,
+    drug_names: frozenset[str] = frozenset(),
 ) -> tuple[dict[PHICategory, CategoryScore], float, int, int, int]:
-    deidentifier = Deidentifier()
+    deidentifier = Deidentifier(drug_names=drug_names)
     scores: dict[PHICategory, CategoryScore] = {c: CategoryScore() for c in PHICategory}
 
     false_positives = 0
@@ -218,6 +221,7 @@ def main() -> int:
     parser.add_argument("--corpus", type=Path, default=Path("data/synthetic/corpus.jsonl"))
     parser.add_argument("--limit", type=int, default=None, help="evaluate first N documents")
     parser.add_argument("--gate", type=float, default=0.99)
+    parser.add_argument("--index", type=Path, default=Path("data/vocab/codes.sqlite"))
     args = parser.parse_args()
 
     if not args.corpus.exists():
@@ -225,7 +229,15 @@ def main() -> int:
         print("generate one with scripts/synth/generate_discharge_summaries.py", file=sys.stderr)
         return 2
 
-    scores, latency, false_positives, total_predicted, docs = evaluate(args.corpus, args.limit)
+    # The drug guard is part of detection, so recall has to be measured with it
+    # on. Without the index it is off, and the run is not comparable.
+    drug_names = CodeIndex(args.index).drug_names if args.index.exists() else frozenset()
+    if not drug_names:
+        print(f"no code index at {args.index}: drug guard off", file=sys.stderr)
+
+    scores, latency, false_positives, total_predicted, docs = evaluate(
+        args.corpus, args.limit, drug_names
+    )
     passed = report(scores, args.gate)
 
     print(f"\nDocuments:          {docs}")

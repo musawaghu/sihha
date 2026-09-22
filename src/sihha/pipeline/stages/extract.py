@@ -103,12 +103,17 @@ medications: every medication mention.
   name: the generic drug name.
   dosage, frequency, route: as written in the note, or null if not stated.
 
-conditions: every diagnosis or medical problem mentioned.
+conditions: every diagnosis or medical problem mentioned anywhere in the note. \
+Work through it section by section: the reason for admission, the history of \
+present illness, every line of past medical history and the problem list, the \
+hospital course, and the discharge diagnoses. A problem listed under past \
+medical history is a condition, and so is one that was ruled out.
   quote: exactly as written in the note.
   name: the full clinical term, with abbreviations expanded \
 (CHF -> congestive heart failure, AKI -> acute kidney injury).
 
-lab_findings: every lab result and imaging finding.
+lab_findings: every lab result and imaging finding. A diagnosis is never a lab \
+finding, even when a test is what ruled it out.
   quote: exactly as written in the note.
   name: the test or finding.
   value: the result as written, or null.

@@ -315,6 +315,42 @@ def test_frequencies_durations_doses_and_ages_under_90_are_kept(deidentifier, ph
     assert phrase in redacted.text
 
 
+def test_dosed_drug_name_is_not_read_as_a_person():
+    """Presidio reads `apixaban` as a name; the dose beside it says otherwise.
+
+    Without this, a realistic surrogate invents a drug, and extraction reports
+    "Emeka Zhao 5 mg PO twice daily" as a medication.
+    """
+    deidentifier = Deidentifier(drug_names=frozenset({"apixaban"}))
+    # A numbered discharge list is where this actually happens: without the
+    # guard the line reads "1. Emeka Zhao 5 mg PO twice daily".
+    text = (
+        "Patient Name: Nadia Thornbury\n\n"
+        "DISCHARGE MEDICATIONS\n"
+        "1. apixaban 5 mg PO twice daily\n"
+    )
+    assert any(
+        phi.span.text.strip().lower() == "apixaban"
+        for phi in Deidentifier().detect(text)
+    ), "the recognizer no longer mistakes this drug for a name; the test is moot"
+
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert "apixaban 5 mg PO twice daily" in redacted.text
+    assert "Nadia" not in redacted.text  # a real name still goes
+
+
+def test_drug_name_without_a_dose_stays_redacted():
+    """A patient really can be called Heather.
+
+    A leaked name is a PHI breach; a redacted drug is one missed entity, so
+    the guard requires the dose cue rather than trusting the name alone.
+    """
+    deidentifier = Deidentifier(drug_names=frozenset({"heather"}))
+    text = "Patient Name: Heather Vance\n\nAdmitted overnight for observation.\n"
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert "Heather" not in redacted.text
+
+
 @pytest.mark.parametrize("age", ["59-year-old", "72 year old", "89-year-old"])
 def test_ages_under_90_are_kept(deidentifier, age):
     """Age drives readmission risk, and under 90 it identifies nobody."""

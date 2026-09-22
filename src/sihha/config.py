@@ -78,8 +78,10 @@ class Settings(BaseSettings):
     llm_model: str = "google/medgemma-4b-it"
     # 0.0 so a document and model version always give the same output (FR-23).
     llm_temperature: float = 0.0
-    # One discharge summary's entities plus summary fit well inside this.
-    llm_max_tokens: int = 4096
+    # 4096 truncated 3 of 20 synthetic discharge summaries, and truncated JSON
+    # is discarded whole, so those notes scored zero. The dense notes, not the
+    # long ones, were the ones that overflowed.
+    llm_max_tokens: int = 8192
     # A Cloud Run cold start loads the weights before the first token.
     llm_timeout_seconds: float = 180.0
     # Bearer key for the inference server. SecretStr keeps it out of reprs,

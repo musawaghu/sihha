@@ -97,6 +97,12 @@ def test_lexicon_holds_short_names_and_skips_other_and_unspecified(index):
     assert "other sepsis" not in index.lexicon
 
 
+def test_drug_names_are_rxnorm_ingredients_only(index):
+    """The de-ID drug guard trusts this set, so a diagnosis must never enter it."""
+    assert {"furosemide", "metoprolol", "warfarin"} <= index.drug_names
+    assert "heart failure" not in index.drug_names
+
+
 def test_lexicon_drops_numbers_and_everyday_words(tmp_path):
     """A summary saying "stage 3" or "blood pressure" must not be flagged."""
     index = CodeIndex.build(

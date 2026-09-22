@@ -220,11 +220,30 @@ _NOT_PHI = (
 # so an age span is dropped only when it is 89 or under.
 _AGE = re.compile(r"(\d{1,3})[\s-]+(?:year|yr)s?(?:[\s-]+old)?", re.IGNORECASE)
 
+# A dose, route or schedule straight after a word is what separates a drug from
+# a person: "apixaban 5 mg PO daily" against "Emeka Zhao". Matched against the
+# text following the span, so it anchors at the start.
+_DOSE_CUE = re.compile(
+    r"^[\s,(-]*(?:"
+    r"\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|meq|units?|puffs?|tabs?|tablets?|%)"
+    r"|(?:po|iv|im|sq|subq|sl|pr|inh|inhaled|nebulized|topical|"
+    r"daily|nightly|bid|tid|qid|qhs|prn)\b"
+    r")",
+    re.IGNORECASE,
+)
+_DOSE_CUE_WINDOW = 40
+
 
 class Deidentifier:
     """Detects and replaces PHI in clinical text."""
 
-    def __init__(self, *, min_score: float = 0.3, salt: str = "sihha") -> None:
+    def __init__(
+        self,
+        *,
+        min_score: float = 0.3,
+        salt: str = "sihha",
+        drug_names: frozenset[str] = frozenset(),
+    ) -> None:
         """
         `min_score` sits below Presidio's usual 0.4 because the custom
         recognizers carry low base scores by design and rely on context
@@ -234,9 +253,13 @@ class Deidentifier:
         `salt` makes surrogate tokens non-guessable. It must be stable for a
         client (so the same MRN maps to the same token across their documents)
         and must not be shared between clients.
+
+        `drug_names` are lower-cased ingredient names, usually
+        `CodeIndex.drug_names`. Empty means the drug guard is off.
         """
         self._min_score = min_score
         self._salt = salt
+        self._drug_names = drug_names
         self._analyzer = AnalyzerEngine()
         for recognizer in custom_recognizers():
             self._analyzer.registry.add_recognizer(recognizer)
@@ -280,7 +303,7 @@ class Deidentifier:
             if bounds is None:
                 continue
             start, end = self._expand_to_token(text, *bounds)
-            if _is_clinical_content(text[start:end]):
+            if _is_clinical_content(text[start:end]) or self._is_dosed_drug(text, start, end):
                 continue
 
             if category is PHICategory.PHONE and self._looks_like_fax(text, start):
@@ -294,6 +317,24 @@ class Deidentifier:
                 )
             )
         return spans
+
+    def _is_dosed_drug(self, text: str, start: int, end: int) -> bool:
+        """Whether the span is a known drug name carrying a dose or route.
+
+        Presidio reads `apixaban` as a person's name, and a realistic surrogate
+        then turns "apixaban 5 mg PO" into "Emeka Zhao 5 mg PO" — a drug that
+        does not exist, in the field extraction reads. Measured at 5.7% of gold
+        medication mentions destroyed.
+
+        The dose cue is required, not optional: a patient really can be called
+        Rosemary, and a name that reaches the model is a PHI leak, while a drug
+        that gets redacted is only a miss. Without a cue the span stays PHI.
+        """
+        if not self._drug_names:
+            return False
+        if text[start:end].strip().lower() not in self._drug_names:
+            return False
+        return _DOSE_CUE.match(text[end : end + _DOSE_CUE_WINDOW]) is not None
 
     @staticmethod
     def _trim(text: str, start: int, end: int) -> tuple[int, int] | None:

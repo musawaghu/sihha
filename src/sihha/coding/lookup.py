@@ -49,6 +49,10 @@ _LEXICON_SKIP_PREFIXES = ("other ", "unspecified ")
 _LEXICON_STOPWORDS = frozenset({"water", "air", "blood", "fall"})
 _LEXICON_MIN_LETTERS = 3
 
+# Shortest ingredient name the de-ID drug guard will trust. Below this the
+# names are mostly elements ("tin", "zinc") that no recognizer reads as PHI.
+_DRUG_MIN_LETTERS = 4
+
 _WORD = re.compile(r"[a-z0-9]+")
 
 # Words that qualify a description without naming anything. Ignored when
@@ -174,6 +178,18 @@ class CodeIndex:
             ):
                 terms.add(head)
         return frozenset(terms)
+
+    @cached_property
+    def drug_names(self) -> frozenset[str]:
+        """RxNorm ingredient names, lower-cased, for the de-ID drug guard."""
+        return frozenset(
+            name
+            for (title,) in self._db.execute(
+                "SELECT title FROM codes WHERE vocabulary = ?", (RXNORM,)
+            )
+            if (name := title.strip().lower())
+            and sum(ch.isalpha() for ch in name) >= _DRUG_MIN_LETTERS
+        )
 
 
 # --- Loaders for the public source files --------------------------------------

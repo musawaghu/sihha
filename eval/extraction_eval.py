@@ -235,7 +235,7 @@ def main() -> int:
 
     index = CodeIndex(args.index)
     client = MedGemmaClient(settings)
-    deidentifier = None if args.no_deid else Deidentifier()
+    deidentifier = None if args.no_deid else Deidentifier(drug_names=index.drug_names)
     extractor = Extractor(client, lexicon=index.lexicon)
     assigner = CodeAssigner(index, client)
 

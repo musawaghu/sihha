@@ -10,8 +10,9 @@ ENV OLLAMA_HOST=0.0.0.0:8080 \
     # the instance itself to zero when idle.
     OLLAMA_KEEP_ALIVE=-1 \
     # A discharge summary, the prompt and the JSON reply need more than the
-    # default context window.
-    OLLAMA_CONTEXT_LENGTH=8192 \
+    # default context window. 16384 because an 8192-token reply budget has to
+    # sit alongside the note and prompt.
+    OLLAMA_CONTEXT_LENGTH=16384 \
     # Ollama's CUDA 13 backend crashed on first load in local testing; the
     # CUDA 12 backend ran cleanly, and the L4 supports both.
     OLLAMA_LLM_LIBRARY=cuda_v12
