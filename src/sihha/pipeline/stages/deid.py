@@ -25,11 +25,13 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import replace
+from datetime import datetime, timedelta
 
 from presidio_analyzer import AnalyzerEngine, RecognizerResult
 
 from sihha.domain import Document, PHICategory, PHISpan, Span
 from sihha.pipeline.stages.recognizers import custom_recognizers
+from sihha.synth.surrogates import CATEGORY_GENERATORS, SurrogateGenerator
 
 # Presidio entity type -> HIPAA Safe Harbor category.
 #
@@ -171,6 +173,53 @@ _TITLE_NAME = re.compile(
 )
 _TITLE_NAME_SCORE = 0.8
 
+# Date formats the redactor can parse and therefore shift. A shifted date is
+# written back in the format it arrived in. Anything unparsed gets a random
+# fake date instead, which is still safe -- only the interval is lost.
+_DATE_FORMATS = (
+    "%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d", "%d-%b-%Y",
+    "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y",
+)
+# Shift range in days. The floor keeps a shifted date from landing near the
+# original; the ceiling stays well short of a year, so month and day can never
+# come back unchanged under a different year.
+_MIN_SHIFT_DAYS = 15
+_MAX_SHIFT_DAYS = 180
+
+# Draws attempted before a surrogate is made unique by suffix. Only reached
+# when a document holds more distinct values in one category than the fake
+# pool does -- there are six fake cities.
+_MAX_SURROGATE_DRAWS = 20
+
+_HOSPITAL_WORDS = ("hospital", "medical center", "clinic", "health center")
+
+# Statistical NER results that are clinical content, not identifiers. spaCy
+# tags "daily" and "3 days" as DATE and "50 mcg" as whatever it guesses, and
+# once the surrogate is a realistic fake that mistake stops being a visible
+# placeholder and becomes misinformation: "furosemide 40 mg twice daily" turns
+# into "furosemide 40 mg twice 05/04/2024", in exactly the fields extraction
+# reads. Each pattern matches the *whole* span, so a real identifier that
+# merely contains one of these words is untouched.
+_NUMBER_WORD = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_NOT_PHI = (
+    # Dosing frequency: "daily", "twice daily", "every 6 hours", "every morning".
+    re.compile(
+        r"(?:(?:once|twice|three times)\s+)?(?:daily|nightly|weekly|monthly|hourly)"
+        r"|every\s+(?:other\s+)?(?:\d+\s+)?(?:morning|evening|night|hours?|days?|weeks?)",
+        re.IGNORECASE,
+    ),
+    # Duration: "3 days", "three-day", "2 weeks".
+    re.compile(_NUMBER_WORD + r"[\s-]+(?:hours?|days?|weeks?|months?)", re.IGNORECASE),
+    # Dose amount: "50 mcg", "20 units", or the unit alone.
+    re.compile(
+        r"(?:\d+(?:\.\d+)?\s*)?(?:mg|mcg|g|kg|ml|l|meq|units?|puffs?|tabs?|tablets?)",
+        re.IGNORECASE,
+    ),
+)
+# Ages are PHI only above 89 (Safe Harbor aggregates those into "90 or older"),
+# so an age span is dropped only when it is 89 or under.
+_AGE = re.compile(r"(\d{1,3})[\s-]+(?:year|yr)s?(?:[\s-]+old)?", re.IGNORECASE)
+
 
 class Deidentifier:
     """Detects and replaces PHI in clinical text."""
@@ -212,7 +261,10 @@ class Deidentifier:
         the platform must never hold it in plaintext (FR-4).
         """
         spans = self.detect(document.text)
-        redacted_text, surrogate_map, placed = self._apply_surrogates(document.text, spans)
+        shift = self._date_shift(document.document_id)
+        redacted_text, surrogate_map, placed = self._apply_surrogates(
+            document.text, spans, shift
+        )
         return replace(document, text=redacted_text, phi_spans=placed), surrogate_map
 
     # --- Detection internals ----------------------------------------------
@@ -228,6 +280,8 @@ class Deidentifier:
             if bounds is None:
                 continue
             start, end = self._expand_to_token(text, *bounds)
+            if _is_clinical_content(text[start:end]):
+                continue
 
             if category is PHICategory.PHONE and self._looks_like_fax(text, start):
                 category = PHICategory.FAX
@@ -400,19 +454,113 @@ class Deidentifier:
 
     # --- Redaction internals ----------------------------------------------
 
-    def _surrogate(self, value: str, category: PHICategory) -> str:
-        """Deterministic, non-reversible token for a PHI value.
+    def _surrogate(self, value: str, category: PHICategory, attempt: int) -> str:
+        """A realistic fake for a PHI value -- "Omar Haddad", not "[NAME_7f3a]".
 
-        Deterministic so the same patient identifier maps to the same token
-        across documents, which downstream linkage depends on. Non-reversible
-        because the token itself must leak nothing -- recovery happens through
-        the encrypted map, not by inverting the token.
+        Realistic because the next reader is a language model that has never
+        seen bracketed tokens. Feeding it "[MRN_a1b2c3d4]" puts
+        out-of-distribution text in front of it at exactly the point it has to
+        perform ("hiding in plain sight").
+
+        Deterministic: seeded from sha256(salt:category:value), so the same
+        identifier becomes the same fake across a client's documents, which
+        downstream linkage depends on. `attempt` re-seeds when a draw is
+        rejected. Non-reversible: fakes come from fixed lists, and recovery
+        goes through the encrypted map, never by inverting the fake.
         """
-        digest = hashlib.sha256(f"{self._salt}:{category.value}:{value}".encode()).hexdigest()
-        return f"[{category.value.upper()}_{digest[:8]}]"
+        digest = hashlib.sha256(
+            f"{self._salt}:{category.value}:{value}:{attempt}".encode()
+        ).hexdigest()
+        fake = SurrogateGenerator(seed=int(digest[:16], 16))
+
+        if category is PHICategory.DATE:
+            return fake.clinical_date()[0]
+        if category is PHICategory.GEOGRAPHIC:
+            # One category covers ZIPs, streets, cities and hospitals. Match the
+            # shape of the value so "presented to the ED in Quincy" does not
+            # become "presented to the ED in 144 Longwood Street".
+            if value.isdigit():
+                return str(int(digest[16:24], 16) % 90000 + 10000)
+            if any(ch.isdigit() for ch in value):
+                return fake.street_address()
+            if any(word in value.lower() for word in _HOSPITAL_WORDS):
+                return fake.hospital_name()
+            return fake.city()
+        return getattr(fake, CATEGORY_GENERATORS[category])()
+
+    def _date_shift(self, document_id: str) -> int:
+        """Days to shift every date in one document, derived from the salt.
+
+        One shift per document keeps intervals intact -- admitted on day 0,
+        discharged on day 8, follow-up two weeks later -- so the model reads a
+        coherent timeline. Random fake dates would put discharge before
+        admission. Per document rather than per client: a single known real
+        date would otherwise reveal the shift for every patient.
+        """
+        digest = hashlib.sha256(f"{self._salt}:date-shift:{document_id}".encode()).digest()
+        days = _MIN_SHIFT_DAYS + int.from_bytes(digest[:4], "big") % (
+            _MAX_SHIFT_DAYS - _MIN_SHIFT_DAYS + 1
+        )
+        return days if digest[4] % 2 else -days
+
+    @staticmethod
+    def _shift_date(value: str, days: int) -> str | None:
+        """`value` moved by `days`, in its original format, or None if unparsed."""
+        for fmt in _DATE_FORMATS:
+            try:
+                parsed = datetime.strptime(value, fmt)
+            except ValueError:
+                continue
+            shifted = (parsed + timedelta(days=days)).strftime(fmt)
+            # strftime zero-pads the day; "March 4, 2024" should stay unpadded.
+            if "%B %d" in fmt or "%b %d" in fmt:
+                return shifted.replace(" 0", " ")
+            return shifted
+        return None
+
+    def _pick_surrogate(
+        self,
+        phi: PHISpan,
+        shift: int,
+        originals: set[str],
+        name_words: set[str],
+        used: set[str],
+    ) -> str:
+        """Choose a fake for `phi` that cannot be mistaken for real PHI.
+
+        A random fake can coincide with a real value -- the fake lists are
+        small, and real names overlap them. So a draw is rejected if it:
+
+        * equals any original value in the document, which would put a real
+          identifier back into the text, possibly next to a different person;
+        * for names, shares any word with any real name in the document --
+          replacing "Sofia Martinez" with "Sofia Okonkwo" leaves the real first
+          name where it was;
+        * already stands in for a different value, which would make the
+          reverse map ambiguous (FR-4).
+        """
+        if phi.category is PHICategory.DATE:
+            shifted = self._shift_date(phi.span.text, shift)
+            if shifted is not None and shifted not in used and shifted not in originals:
+                return shifted
+
+        candidate = ""
+        for attempt in range(_MAX_SURROGATE_DRAWS):
+            candidate = self._surrogate(phi.span.text, phi.category, attempt)
+            if candidate in originals or candidate in used:
+                continue
+            if phi.category is PHICategory.NAME and _words(candidate) & name_words:
+                continue
+            return candidate
+
+        # Pool exhausted. A suffix is unnatural but keeps every fake unique.
+        suffix = 2
+        while f"{candidate} {suffix}" in used:
+            suffix += 1
+        return f"{candidate} {suffix}"
 
     def _apply_surrogates(
-        self, text: str, spans: list[PHISpan]
+        self, text: str, spans: list[PHISpan], shift: int
     ) -> tuple[str, dict[str, str], list[PHISpan]]:
         """Replace each span with its surrogate, rebuilding offsets as we go.
 
@@ -420,16 +568,30 @@ class Deidentifier:
         so the returned spans point at the *redacted* text. Downstream stages
         and the dashboard read those offsets, so they have to describe the
         document that actually exists after this stage.
+
+        A value repeated in the document gets the same fake each time.
         """
-        parts: list[str] = []
+        originals = {phi.span.text for phi in spans}
+        name_words: set[str] = set()
+        for phi in spans:
+            if phi.category is PHICategory.NAME:
+                name_words |= _words(phi.span.text)
+
+        assigned: dict[str, str] = {}  # original -> surrogate, within this document
         surrogate_map: dict[str, str] = {}
+        parts: list[str] = []
         placed: list[PHISpan] = []
         cursor = 0
         offset = 0
 
         for phi in spans:
-            surrogate = self._surrogate(phi.span.text, phi.category)
-            surrogate_map[surrogate] = phi.span.text
+            surrogate = assigned.get(phi.span.text)
+            if surrogate is None:
+                surrogate = self._pick_surrogate(
+                    phi, shift, originals, name_words, set(surrogate_map)
+                )
+                assigned[phi.span.text] = surrogate
+                surrogate_map[surrogate] = phi.span.text
 
             parts.append(text[cursor : phi.span.start])
             parts.append(surrogate)
@@ -450,3 +612,16 @@ class Deidentifier:
 
         parts.append(text[cursor:])
         return "".join(parts), surrogate_map, placed
+
+
+def _is_clinical_content(value: str) -> bool:
+    """Whether an NER hit is a frequency, duration, dose or age under 90."""
+    if any(pattern.fullmatch(value) for pattern in _NOT_PHI):
+        return True
+    age = _AGE.fullmatch(value)
+    return age is not None and int(age.group(1)) <= 89
+
+
+def _words(value: str) -> set[str]:
+    """Lower-cased alphanumeric words, for comparing names word by word."""
+    return set(re.findall(r"[a-z0-9]+", value.lower()))

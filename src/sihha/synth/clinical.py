@@ -7,7 +7,7 @@ says little about performance on the population the risk model actually scores.
 
 Codes below are carried so the synthetic corpus can also exercise the
 code-mapping stage (FR-9, FR-10). They are provisional: `eval/verify_codes.py`
-checks every one against the loaded ATHENA vocabulary, and that check is the
+checks every one against the CMS and NLM code files, and that check is the
 authority, not this file.
 
 KNOWN LIMITATION -- conditions and medications are sampled independently, so a
@@ -17,8 +17,8 @@ assertions and do not care whether the clinical picture coheres.
 
 It does mean the synthetic corpus **cannot** smoke-test the readmission risk
 model: its features would be noise, and any AUC measured on it would be
-meaningless. The risk model trains and evaluates on MIMIC-IV, which carries
-real outcome labels. Do not repurpose this corpus for that.
+meaningless. The risk model trains and evaluates on UCI Diabetes 130-US
+Hospitals, which carries real outcome labels. Do not repurpose this corpus for that.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True, slots=True)
 class Medication:
     name: str
-    rxnorm_code: str  # RxNorm ingredient RXCUI — provisional, verified against ATHENA
+    rxnorm_code: str  # RxNorm ingredient RXCUI — checked by eval/verify_codes.py
     dosages: tuple[str, ...]
     frequencies: tuple[str, ...]
     route: str
@@ -38,7 +38,7 @@ class Medication:
 @dataclass(frozen=True, slots=True)
 class Condition:
     name: str
-    icd10_code: str  # ICD-10-CM — provisional, verified against ATHENA
+    icd10_code: str  # ICD-10-CM — checked by eval/verify_codes.py
     # Alternate surface forms a clinician might write. Extraction must catch
     # these too, so the generator samples across them rather than always
     # emitting the canonical name.

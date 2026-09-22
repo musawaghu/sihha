@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,8 +27,11 @@ class DataSource(StrEnum):
     """
 
     SYNTHETIC = "synthetic"
-    MIMIC = "mimic"
+    MIMIC = "mimic"  # deferred for the academic phase; kept so the gate still covers it
     N2C2 = "n2c2"
+    # Indiana University chest X-ray reports from NLM Open-i. Their terms forbid
+    # sharing outside the research group, so they are restricted like n2c2.
+    OPENI = "openi"
     CLIENT = "client"
 
 
@@ -59,11 +62,29 @@ class Settings(BaseSettings):
     # --- Evaluation gates --------------------------------------------------
     deid_recall_gate: float = 0.99
     extraction_f1_gate: float = 0.85
-    readmission_auc_gate: float = 0.70
+    # Matches the best published baseline on UCI Diabetes 130-US Hospitals
+    # (XGBoost, 0.667). The earlier 0.70 assumed MIMIC-IV features.
+    readmission_auc_gate: float = 0.66
 
     # --- Model inference ---------------------------------------------------
     # Opt-in, and refused outright for DUA-governed corpora regardless of value.
     allow_external_llm_api: bool = Field(default=False)
+
+    # OpenAI-compatible endpoint serving MedGemma, e.g.
+    # "https://medgemma-xyz.a.run.app/v1" or "http://localhost:11434/v1".
+    # Deliberately no default: which host may receive clinical text is decided
+    # per environment, never inherited. See `sihha.llm.client.check_endpoint`.
+    llm_endpoint: str | None = None
+    llm_model: str = "google/medgemma-4b-it"
+    # 0.0 so a document and model version always give the same output (FR-23).
+    llm_temperature: float = 0.0
+    # One discharge summary's entities plus summary fit well inside this.
+    llm_max_tokens: int = 4096
+    # A Cloud Run cold start loads the weights before the first token.
+    llm_timeout_seconds: float = 180.0
+    # Bearer key for the inference server. SecretStr keeps it out of reprs,
+    # logs and tracebacks.
+    llm_api_key: SecretStr | None = None
 
     @field_validator("mapping_confidence_threshold", "deid_recall_gate", "extraction_f1_gate")
     @classmethod

@@ -1,0 +1,66 @@
+"""The pipeline: de-identify, extract, code.
+
+    Document -> Deidentifier -> Extractor -> CodeAssigner -> Document
+
+Order is the safety property. De-identification runs first and returns a new
+document; every later stage receives only that copy, so nothing after this
+line of code can see the original text, and no clinical text reaches the
+model before PHI is gone (FR-3).
+
+The surrogate map is handed back to the caller rather than kept, because it
+is the one object that reverses de-identification: it must be encrypted under
+the client's key or discarded, never stored alongside the results (FR-4).
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import replace
+from pathlib import Path
+
+from sihha.coding.assign import CodeAssigner
+from sihha.coding.lookup import CodeIndex
+from sihha.config import Settings
+from sihha.domain import Document
+from sihha.llm.client import JSONCompleter, MedGemmaClient
+from sihha.pipeline.stages.deid import Deidentifier
+from sihha.pipeline.stages.extract import Extractor
+
+
+class Pipeline:
+    def __init__(
+        self, deidentifier: Deidentifier, extractor: Extractor, assigner: CodeAssigner
+    ) -> None:
+        self._deidentifier = deidentifier
+        self._extractor = extractor
+        self._assigner = assigner
+
+    @classmethod
+    def build(
+        cls,
+        settings: Settings,
+        index_path: Path,
+        *,
+        client: JSONCompleter | None = None,
+        salt: str = "sihha",
+    ) -> Pipeline:
+        """Wire the stages from settings. `client` overrides the model, for tests."""
+        index = CodeIndex(index_path)
+        model = client if client is not None else MedGemmaClient(settings)
+        return cls(
+            Deidentifier(salt=salt),
+            Extractor(model, lexicon=index.lexicon),
+            CodeAssigner(index, model),
+        )
+
+    def run(self, document: Document) -> tuple[Document, dict[str, str]]:
+        """Process one document. Returns the result and the surrogate map."""
+        started = time.perf_counter()
+        redacted, surrogate_map = self._deidentifier.deidentify(document)
+        extracted = self._extractor.extract(redacted)
+        coded = self._assigner.assign(extracted)
+        # Wall time per document, for the latency NFR. Measured, not estimated.
+        # A new dict: stage copies share the caller's, which must not change.
+        elapsed = round(time.perf_counter() - started, 3)
+        coded = replace(coded, metadata={**coded.metadata, "processing_seconds": elapsed})
+        return coded, surrogate_map

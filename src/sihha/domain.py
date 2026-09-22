@@ -68,6 +68,9 @@ class AssertionStatus(StrEnum):
 class EntityType(StrEnum):
     MEDICATION = "medication"
     CONDITION = "condition"
+    # A lab result or imaging finding stated in prose -- "creatinine 2.1",
+    # "small left pleural effusion" (FR-20).
+    LAB_FINDING = "lab_finding"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,9 +109,9 @@ class PHISpan:
     category: PHICategory
     # Populated on predictions, absent on gold annotations.
     confidence: float | None = None
-    # The pseudonym this PHI was replaced with, e.g. "[NAME_7f3a]". The mapping
-    # back to `span.text` is encrypted under a client-held key and never
-    # persisted in plaintext by the platform (FR-4).
+    # The realistic fake this PHI was replaced with, e.g. "Omar Haddad" for a
+    # patient name. The mapping back to `span.text` is encrypted under a
+    # client-held key and never persisted in plaintext by the platform (FR-4).
     surrogate: str | None = None
 
 
@@ -119,12 +122,23 @@ class ClinicalEntity:
     span: Span
     entity_type: EntityType
     assertion: AssertionStatus
+    # How firmly the span is grounded in the source text (FR-8): 1.0 when the
+    # model's quote matched the note exactly, lower when it matched only after
+    # case and whitespace were relaxed. It is not the model's certainty.
     confidence: float
 
     # Medication attributes (FR-6); None for conditions or when not stated.
     dosage: str | None = None
     frequency: str | None = None
     route: str | None = None
+
+    # Lab finding attribute (FR-20): the result as written, e.g. "2.1 mg/dL".
+    value: str | None = None
+
+    # The canonical term for the mention -- "congestive heart failure" for
+    # "CHF". Code lookup searches on this, because abbreviations do not
+    # lexically match code descriptions. None on gold annotations.
+    normalized_name: str | None = None
 
     # Populated by the code-mapping stage (FR-9, FR-10). Left as None when the
     # concept could not be resolved -- such entities go to the review queue
@@ -141,6 +155,25 @@ class ClinicalEntity:
         Only positive mentions become condition_occurrence / drug_exposure rows.
         """
         return self.assertion == AssertionStatus.PRESENT
+
+
+class ReviewReason(StrEnum):
+    """Why something was routed to a human instead of being persisted."""
+
+    # The model quoted text that is not in the note, so there is no span (FR-21).
+    UNLOCATED_SPAN = "unlocated_span"
+    # No candidate code fit, or the selection failed validation (FR-11).
+    UNCODED = "uncoded"
+    # The summary names a medication or condition the entity list lacks (FR-25).
+    UNGROUNDED_SUMMARY = "ungrounded_summary"
+    # The model returned no usable output for the document at all.
+    EXTRACTION_FAILED = "extraction_failed"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewItem:
+    reason: ReviewReason
+    detail: str
 
 
 @dataclass
@@ -163,6 +196,11 @@ class Document:
     phi_spans: list[PHISpan] = field(default_factory=list)
     entities: list[ClinicalEntity] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+
+    # Clinician-review material only (FR-24). Nothing downstream reads it, so a
+    # summary error cannot reach the risk model.
+    summary: str | None = None
+    review_items: list[ReviewItem] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

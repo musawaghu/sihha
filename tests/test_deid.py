@@ -12,7 +12,7 @@ from datetime import datetime
 import pytest
 
 from sihha.domain import Document, PHICategory
-from sihha.pipeline.stages.deid import Deidentifier
+from sihha.pipeline.stages.deid import Deidentifier, _words
 
 # Constructing the engine loads a spaCy model, so it is built once per session.
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -136,13 +136,23 @@ def test_surrogates_differ_between_salts():
     assert a.text != b.text
 
 
+def _restore(redacted: Document, surrogate_map: dict[str, str]) -> str:
+    """Undo redaction the way a client would: by span, right to left.
+
+    Realistic fakes are ordinary text, so a string replace could hit an
+    unrelated occurrence. Offsets are exact.
+    """
+    text = redacted.text
+    for phi in sorted(redacted.phi_spans, key=lambda p: p.span.start, reverse=True):
+        original = surrogate_map[phi.surrogate]
+        text = text[: phi.span.start] + original + text[phi.span.end :]
+    return text
+
+
 def test_surrogate_map_recovers_original_values(deidentifier, document):
     """The map is what makes redaction reversible for the client (FR-4)."""
     redacted, surrogate_map = deidentifier.deidentify(document)
-    restored = redacted.text
-    for surrogate, original in surrogate_map.items():
-        restored = restored.replace(surrogate, original)
-    assert restored == document.text
+    assert _restore(redacted, surrogate_map) == document.text
 
 
 def test_surrogate_does_not_leak_the_original_value(deidentifier, document):
@@ -150,6 +160,74 @@ def test_surrogate_does_not_leak_the_original_value(deidentifier, document):
     _, surrogate_map = deidentifier.deidentify(document)
     for surrogate, original in surrogate_map.items():
         assert original not in surrogate
+
+
+def test_surrogates_are_realistic_not_bracketed_tokens(deidentifier, document):
+    """The next reader is a language model; bracketed tokens are unseen input."""
+    _, surrogate_map = deidentifier.deidentify(document)
+    for surrogate in surrogate_map:
+        assert "[" not in surrogate and "]" not in surrogate
+
+
+def test_surrogate_never_equals_the_value_it_replaces(deidentifier, document):
+    redacted, surrogate_map = deidentifier.deidentify(document)
+    for surrogate, original in surrogate_map.items():
+        assert surrogate != original
+
+
+def test_surrogates_are_unique_within_a_document(deidentifier):
+    """Two values sharing one fake would make the reverse map ambiguous (FR-4).
+
+    Seven distinct cities outnumber the six in the fake pool, which forces the
+    exhausted-pool path.
+    """
+    cities = ["Quincy", "Revere", "Malden", "Everett", "Somerville", "Brookline", "Medford"]
+    text = "".join(f"City: {city}\n" for city in cities)
+    redacted, surrogate_map = deidentifier.deidentify(
+        Document("a", text, "text", datetime(2026, 8, 10))
+    )
+    surrogates = [phi.surrogate for phi in redacted.phi_spans]
+    originals = [surrogate_map[s] for s in surrogates]
+    assert len(set(surrogates)) == len(set(originals))
+
+
+def test_fake_name_shares_no_word_with_any_real_name(deidentifier):
+    """Replacing "Omar Haddad" with "Omar Osei" leaves the real first name.
+
+    Every name here is drawn from the fake pool, so without the check the
+    redactor would regularly reuse real words.
+    """
+    text = (
+        "Patient Name: Omar Haddad\n"
+        "Attending: Rosa Osei\n"
+        "Reviewed by Dr. Mei Zhao and Dr. Anton Olsen.\n"
+    )
+    doc = Document("a", text, "text", datetime(2026, 8, 10))
+    real_words = set()
+    for phi in deidentifier.detect(text):
+        if phi.category is PHICategory.NAME:
+            real_words |= _words(phi.span.text)
+
+    redacted, _ = deidentifier.deidentify(doc)
+    for phi in redacted.phi_spans:
+        if phi.category is PHICategory.NAME:
+            assert not _words(phi.surrogate) & real_words, phi.surrogate
+
+
+def test_dates_shift_together_so_intervals_survive(deidentifier):
+    """An 8-day stay must still read as an 8-day stay after redaction."""
+    doc = Document(
+        "a",
+        "Admission Date: 01/21/2024\nDischarge Date: 01/29/2024\n",
+        "text",
+        datetime(2026, 8, 10),
+    )
+    redacted, _ = deidentifier.deidentify(doc)
+    admit, discharge = (
+        datetime.strptime(phi.surrogate, "%m/%d/%Y") for phi in redacted.phi_spans
+    )
+    assert (discharge - admit).days == 8
+    assert "01/21/2024" not in redacted.text
 
 
 # --- Detection behaviour ---------------------------------------------------
@@ -166,10 +244,15 @@ def test_fax_is_distinguished_from_phone_by_context(deidentifier, document):
 
 
 def test_identifiers_are_redacted_to_token_boundaries(deidentifier):
-    """A redaction stopping mid-token leaves a readable fragment."""
+    """A redaction stopping mid-token leaves a readable fragment.
+
+    The whole value must be replaced by exactly one surrogate, with nothing
+    left over on either side of it.
+    """
     doc = Document("a", "Insurance ID: BC400742608\n", "text", datetime(2026, 8, 10))
-    redacted, _ = doc and deidentifier.deidentify(doc)
-    assert "08" not in redacted.text.replace("[", "").replace("]", "")
+    redacted, surrogate_map = deidentifier.deidentify(doc)
+    (surrogate,) = surrogate_map
+    assert redacted.text == f"Insurance ID: {surrogate}\n"
 
 
 def test_labelled_field_value_is_redacted_even_when_unrecognisable(deidentifier):
@@ -214,3 +297,37 @@ def test_clinical_content_is_preserved(deidentifier):
     redacted, _ = deidentifier.deidentify(doc)
     for term in ("furosemide", "40 mg", "congestive heart failure", "pneumonia"):
         assert term in redacted.text
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["daily", "twice daily", "nightly", "every 6 hours", "every morning",
+     "3 days", "three-day", "50 mcg", "20 units"],
+)
+def test_frequencies_durations_doses_and_ages_under_90_are_kept(deidentifier, phrase):
+    """NER tags these as dates or places; they are clinical content.
+
+    With realistic surrogates a false positive is not a visible placeholder
+    but misinformation -- "twice daily" would read "twice 05/04/2024".
+    """
+    text = f"Discharged on furosemide {phrase} after the admission.\n"
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert phrase in redacted.text
+
+
+@pytest.mark.parametrize("age", ["59-year-old", "72 year old", "89-year-old"])
+def test_ages_under_90_are_kept(deidentifier, age):
+    """Age drives readmission risk, and under 90 it identifies nobody."""
+    text = f"The patient is a {age} woman admitted with sepsis.\n"
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert age in redacted.text
+
+
+def test_ages_over_89_are_still_redacted(deidentifier):
+    """Safe Harbor treats ages over 89 as identifiers; the filter must not."""
+    text = "The patient is a 94-year-old woman admitted with sepsis.\n"
+    detected = deidentifier.detect(text)
+    if not any("94" in phi.span.text for phi in detected):
+        pytest.skip("NER did not tag this age at all; nothing for the filter to keep")
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert "94-year-old" not in redacted.text

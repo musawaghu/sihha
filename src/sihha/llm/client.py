@@ -1,0 +1,208 @@
+"""Client for the self-hosted MedGemma endpoint (FR-22, FR-23).
+
+Speaks the OpenAI-compatible chat completions API, which vLLM, Ollama and
+llama.cpp all serve, so the same code runs against Cloud Run and against a
+local server for smoke tests. No SDK and no framework: one POST, one parse.
+
+Two things here carry weight beyond plumbing:
+
+*Where text may go.* `check_endpoint` refuses to send a DUA-governed corpus
+anywhere but a loopback address or a Cloud Run service. A config typo pointing
+at a third-party API is the realistic way MIMIC leaves the environment, and
+once it has left it cannot be recalled, so the check runs before the first
+request rather than being left to deployment discipline.
+
+*What comes back.* Model output is untrusted -- it is derived from a note that
+may contain injected instructions. It is parsed into a fixed Pydantic schema
+and nothing else: never executed, never used to build a query, never echoed
+into a later prompt.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Protocol, TypeVar
+from urllib.parse import urlparse
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from sihha.config import Settings
+
+T = TypeVar("T", bound=BaseModel)
+
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# GCP Cloud Run -- the single approved host for DUA-governed data, chosen so
+# there is exactly one place clinical text can be sent (implementation plan,
+# step 1). A custom domain in front of it would need adding here deliberately.
+_SELF_HOSTED_SUFFIXES = (".run.app",)
+
+# Transient failures worth retrying: rate limiting, and the 5xx a scaled-to-zero
+# Cloud Run service returns while it is still loading the model.
+_RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+_MAX_ATTEMPTS = 3
+
+# Appended to the system prompt for the single repair attempt. At temperature 0
+# an identical retry returns identical output, so the retry has to change the
+# input. The failed output is deliberately not echoed back: it may carry text
+# lifted from the note.
+_JSON_REMINDER = (
+    "\n\nYour previous reply could not be parsed. Reply with a single JSON object "
+    "that matches the schema exactly. No prose, no markdown fences."
+)
+
+# Models without constrained decoding often wrap JSON in a markdown fence.
+_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+
+
+class LLMError(Exception):
+    """The model gave no usable response. The caller routes the document to review."""
+
+
+class EndpointNotAllowedError(ValueError):
+    """The configured endpoint may not receive this data source's text."""
+
+
+class JSONCompleter(Protocol):
+    """What pipeline stages need from a model. Tests substitute a fake."""
+
+    def complete_json(self, system: str, user: str, schema: type[T]) -> T: ...
+
+
+def check_endpoint(settings: Settings) -> str:
+    """Return the endpoint if this data source's text may be sent to it.
+
+    Allowed: loopback, or a Cloud Run service over https. Anything else is
+    allowed only for synthetic data with third-party APIs explicitly enabled
+    (`Settings.allows_external_inference`), since synthetic text carries no
+    agreement to breach.
+    """
+    endpoint = settings.llm_endpoint
+    if not endpoint:
+        raise EndpointNotAllowedError("SIHHA_LLM_ENDPOINT is not set")
+
+    parsed = urlparse(endpoint)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or not host:
+        raise EndpointNotAllowedError(f"not an http(s) URL: {endpoint!r}")
+
+    if settings.allows_external_inference:
+        return endpoint
+    if host in _LOOPBACK_HOSTS:
+        return endpoint
+    if host.endswith(_SELF_HOSTED_SUFFIXES):
+        # Clinical text crosses the network here, so it must be encrypted in
+        # transit (FR-13).
+        if parsed.scheme != "https":
+            raise EndpointNotAllowedError(f"Cloud Run endpoint must use https: {endpoint!r}")
+        return endpoint
+    raise EndpointNotAllowedError(
+        f"{host!r} is not a self-hosted endpoint, and {settings.data_source.value!r} "
+        "text may only go to localhost or Cloud Run (FR-22)"
+    )
+
+
+class MedGemmaClient:
+    """Sends one prompt, returns one validated object."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        retry_backoff_seconds: float = 2.0,
+    ) -> None:
+        endpoint = check_endpoint(settings)
+        headers = {}
+        if settings.llm_api_key is not None:
+            headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
+        self._settings = settings
+        self._backoff = retry_backoff_seconds
+        self._http = httpx.Client(
+            base_url=endpoint,
+            headers=headers,
+            timeout=settings.llm_timeout_seconds,
+            transport=transport,
+        )
+
+    def close(self) -> None:
+        self._http.close()
+
+    def complete_json(self, system: str, user: str, schema: type[T]) -> T:
+        """Ask the model for an object matching `schema`.
+
+        One repair attempt on unparseable output, then `LLMError`. Retrying
+        harder than that just delays the review queue.
+        """
+        content = self._chat(system, user, schema)
+        try:
+            return _parse(content, schema)
+        except ValidationError:
+            pass
+        content = self._chat(system + _JSON_REMINDER, user, schema)
+        try:
+            return _parse(content, schema)
+        except ValidationError as exc:
+            raise LLMError(
+                f"output failed {schema.__name__} validation twice "
+                f"({exc.error_count()} errors)"
+            ) from None
+
+    def _chat(self, system: str, user: str, schema: type[BaseModel]) -> str:
+        body = {
+            "model": self._settings.llm_model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": self._settings.llm_temperature,
+            "max_tokens": self._settings.llm_max_tokens,
+            # Constrained decoding where the server supports it (vLLM, Ollama,
+            # llama.cpp). Validation below still runs either way.
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
+            },
+        }
+
+        failure = ""
+        for attempt in range(_MAX_ATTEMPTS):
+            if attempt:
+                time.sleep(self._backoff * 2 ** (attempt - 1))
+            try:
+                response = self._http.post("chat/completions", json=body)
+            except httpx.TransportError as exc:
+                failure = type(exc).__name__
+                continue
+            if response.status_code in _RETRYABLE_STATUS:
+                failure = f"HTTP {response.status_code}"
+                continue
+            if response.is_error:
+                # 4xx is a request or config problem; retrying cannot fix it.
+                # The response body is not included: it can echo the prompt.
+                raise LLMError(
+                    f"inference server rejected the request: HTTP {response.status_code}"
+                )
+            return _content(response)
+
+        raise LLMError(f"inference server unavailable after {_MAX_ATTEMPTS} attempts ({failure})")
+
+
+def _content(response: httpx.Response) -> str:
+    try:
+        choice = response.json()["choices"][0]
+        content = choice["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise LLMError("inference server returned a malformed response") from None
+    if choice.get("finish_reason") == "length":
+        # Truncated JSON is never valid, and the same budget truncates again.
+        raise LLMError("output hit llm_max_tokens before finishing; raise the budget")
+    if not isinstance(content, str):
+        raise LLMError("inference server returned no text")
+    return content
+
+
+def _parse(content: str, schema: type[T]) -> T:
+    fenced = _FENCE.match(content)
+    return schema.model_validate_json(fenced.group(1) if fenced else content)
