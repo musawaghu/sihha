@@ -12,33 +12,87 @@ a lawyer's review of those licences.
 |---|---|
 | De-identification | **Working** — 0.994 span recall on synthetic, 17/18 categories at 1.000, 74 ms/doc. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
-| Steps 1, 3, 4, 5 | **Built and unit-tested; first real-model run done locally.** MedGemma 1.5 4B Q8 returned schema-valid output at ~15 s per note for the extraction call, identical on repeat runs. The 20-note eval was stopped at 10 notes, before scoring, when compute moved to Cloud Run |
-| Early quality signals | One synthetic note, unscored: past-history items marked `present` (gold says `historical`); repeated mentions collapsed into one; a negated condition filed as a lab finding. Prompt changes wait for the scored eval |
-| Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Needs a GCP account with billing and a `gcloud auth login` |
+| Steps 1, 3, 4, 5 | **Built, and scored against the real model.** First full eval: 20 synthetic notes on an L4, median 16.5 s/note. **Both types below the 0.85 gate** — see below |
+| Extraction quality | medication F1 **0.830** (P 0.951, R 0.736), condition F1 **0.605** (P 0.991, R 0.436). Assertion accuracy 1.000 / 0.713. Code accuracy 0.962 / 0.757, retriever recall@5 1.000 / 0.826. **Precision is not the problem; recall is** |
+| Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Everything else | Not started. `ml/`, `api/`, `audit/` are empty packages |
 
-## Next session
+## Why recall is low — three causes, measured separately
 
-1. **GCP account** with billing enabled (a free-trial account may need upgrading before GPUs
-   are allowed), then `gcloud auth login`. Pick a project or create `sihha-dev`, and set a
-   $40 budget alert — it emails, it does not stop spending.
-2. **Deploy:** `PROJECT=<id> deploy/medgemma/deploy.sh` — enables the APIs, builds the image
-   in Cloud Build (~10–15 min), deploys a private service.
-3. **Run the eval through an authenticated local proxy** — no public URL:
+Run: 20 synthetic notes, MedGemma 1.5 4B Q8, temperature 0, on an L4. Rerunning gives
+byte-identical scores, so these are deterministic effects, not sampling noise.
 
-   ```bash
-   gcloud run services proxy sihha-medgemma --region us-central1 --port 8081   # keep running
-   SIHHA_LLM_ENDPOINT=http://localhost:8081/v1 SIHHA_LLM_MODEL=sihha-medgemma \
-       python eval/extraction_eval.py --limit 20          # then again with --no-deid
-   ```
+1. **Output truncation loses whole notes (~15%).** Three of the 20 notes generated past the
+   4096-token `llm_max_tokens` budget; the client rejects truncated JSON and files an
+   `extraction_failed` review item, so those notes contribute nothing. They held 14.2% of
+   gold medication mentions and 15.2% of conditions, which alone caps recall at ~0.85. The
+   failing notes are not the longest — they are the densest, so a character-count guard
+   would not predict them. `num_ctx` is 8192, so raising the output budget needs a larger
+   context too.
+2. **De-identification destroys ~5.5% of clinical entities.** Measured directly against the
+   redacted text: 6 of 106 drug mentions and 14 of 264 condition mentions no longer survive.
+   Presidio tags `apixaban` as a person's name, the redactor writes a realistic surrogate,
+   and the model reports a drug called "Emeka Zhao". This is the precision filter's
+   remaining blind spot and it also produces every spurious entity in the run — without
+   de-ID, precision is exactly 1.000.
+3. **The model genuinely under-reports conditions.** With truncation and de-ID both
+   accounted for, condition recall is still only ~0.51. It finds ~6 conditions per note
+   where gold has ~10.5 distinct ones. Deduplication is not the cause: the prompt already
+   says to list repeated mentions separately, and distinct-concept counting (211, not 264)
+   does not close the gap. Assertion accuracy of 0.713 points the same way — past medical
+   history is where it struggles, both in finding items and in labelling them `historical`.
 
-   The proxy makes the endpoint loopback, which the client's endpoint gate accepts, while
-   the hop to Cloud Run stays authenticated and encrypted. The first request waits for a cold
-   start, so warm the service up with one request before timing anything.
-4. **Demand check:** draft the LinkedIn post and waitlist around a real before/after example
-   from a synthetic note. Open question: is the audience hospital buyers, investors, or
-   general visibility?
+Medications are close: excluding truncated notes, recall is ~0.86 against precision 0.951,
+which clears the gate. Conditions are the real work.
+
+## Compute: GPU quota, and the VM that works around it
+
+GCP project **`sihha-dev-13174`**, paid billing account. The constraint is quota, not money.
+
+| Quota request | Outcome |
+|---|---|
+| Project-wide GPUs (`GPUS-ALL-REGIONS-per-project`) | approved at 1, within seconds |
+| Cloud Run L4, no zonal redundancy | denied, resubmitted after the above, now in review |
+| Cloud Run L4, with zonal redundancy | denied |
+
+A new project on a freshly upgraded billing account is not given Cloud Run GPU quota
+automatically, whatever the docs imply. Requests can be filed without fighting the console
+UI, through the Cloud Quotas API (`cloudquotas.googleapis.com`) — POST a `quotaPreference`
+naming the service, quota id, region and preferred value. Denials come back in seconds;
+a request that reaches a human sits with `stateDetail` unset.
+
+So the L4 runs as a **Compute Engine VM** for now. Same GPU, same project, same DUA
+position — only the billing model differs.
+
+```bash
+gcloud compute instances create sihha-medgemma-vm --zone us-central1-a \
+    --machine-type g2-standard-4 \
+    --image-family common-cu129-ubuntu-2204-nvidia-580 \
+    --image-project deeplearning-platform-release \
+    --boot-disk-size 100GB --maintenance-policy TERMINATE \
+    --max-run-duration=3h --instance-termination-action=STOP
+gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
+    'curl -fsSL https://ollama.com/install.sh | sh'          # wait for the service, then pull
+gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
+    'ollama pull medgemma1.5:4b-it-q8_0 && ollama create sihha-medgemma -f /tmp/Modelfile'
+gcloud compute ssh sihha-medgemma-vm --zone us-central1-a -- -N -L 11434:localhost:11434
+SIHHA_LLM_ENDPOINT=http://localhost:11434/v1 SIHHA_LLM_MODEL=sihha-medgemma \
+    python eval/extraction_eval.py --limit 20               # then again with --no-deid
+```
+
+About **$0.71/hour, billed while the VM runs whether or not it is busy** — the opposite of
+Cloud Run's scale to zero. Stop the VM when done; `--max-run-duration=3h` is a backstop, not
+a plan. Ollama binds to loopback on the VM and the SSH tunnel keeps it there, so the
+endpoint is never public and the client's endpoint gate still passes.
+
+`deploy/medgemma/deploy.sh` stays as written, for when the Cloud Run quota lands.
+
+## Also next
+
+**Demand check:** draft the LinkedIn post and waitlist around a real before/after example
+from a synthetic note. Open question: is the audience hospital buyers, investors, or
+general visibility?
 
 ## Order of work
 

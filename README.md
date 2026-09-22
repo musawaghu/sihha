@@ -104,19 +104,22 @@ python eval/extraction_eval.py --limit 50
 
 ### Model runtime
 
-Inference runs on **GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero) at
-about $1.16/hour including the CPU and memory Cloud Run requires — roughly $31 across
-development. The weights run on rented hardware Sihha controls, so no text reaches a
-vendor's model API. Before running n2c2 text there, confirm the DUA allows processing on
-your own cloud account.
+MedGemma 1.5 4B (Q8) is served by Ollama on an NVIDIA L4 inside our own GCP project, so no
+text reaches a vendor's model API. Before running n2c2 text there, confirm the DUA allows
+processing on your own cloud account.
 
-MedGemma 1.5 4B (Q8) is served by Ollama from a private Cloud Run service:
+**Today that L4 is a Compute Engine VM, not Cloud Run**, because Cloud Run GPU quota was
+refused on a new project — see `docs/implementation-plan.md` for the quota story and the
+exact commands. About $0.71/hour, billed whenever the VM is running, so stop it when done.
+Ollama binds to loopback and an SSH tunnel keeps it there:
 
 ```bash
-PROJECT=<your-project-id> deploy/medgemma/deploy.sh      # build + deploy, private
-gcloud run services proxy sihha-medgemma --region us-central1 --port 8081   # keep running
-export SIHHA_LLM_ENDPOINT=http://localhost:8081/v1 SIHHA_LLM_MODEL=sihha-medgemma   # second terminal
+gcloud compute ssh sihha-medgemma-vm --zone us-central1-a -- -N -L 11434:localhost:11434  # keep running
+export SIHHA_LLM_ENDPOINT=http://localhost:11434/v1 SIHHA_LLM_MODEL=sihha-medgemma   # second terminal
 ```
+
+`deploy/medgemma/deploy.sh` deploys the same model to a private Cloud Run service at about
+$1.16/hour with scale-to-zero, and is the preferred home once quota is granted.
 
 Latency is **measured, not estimated**. The <30s gate was set when the pipeline was
 rules-based at 72 ms/doc; an SLM pass is orders of magnitude slower. For a batch
@@ -156,10 +159,10 @@ de-identification clears the ≥0.99 gate.
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | 0.994 synthetic; 17/18 categories at 1.000 |
-| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | built; not yet run against MedGemma |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | **FAIL** on 20 synthetic notes: medications 0.830, conditions 0.605. Precision 0.95–0.99; recall is the gap |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | not built — data is a free download |
-| End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID; ~15 s for the extraction call (local RTX 2060, Q8); Cloud Run not yet measured |
+| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 16.5 s/note end to end on an L4 (de-ID, extraction, coding), Q8. Notes that exhaust the output budget take ~85 s and fail |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains

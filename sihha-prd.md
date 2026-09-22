@@ -32,7 +32,7 @@ Two models do the work, and they never overlap: **MedGemma reads text**, the **r
 
 **Infrastructure:** documents are processed in **batch** and results precomputed; the serving tier only reads them. Nothing is computed on request, which is honest to Sihha's analytics-first purpose.
 
-- **Compute — GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero). Self-hosted weights on rented hardware, so no text goes to a vendor's model API. About $1.16/hour — the L4 plus the 4 vCPU and 16 GiB Cloud Run requires alongside it — so roughly $31 across ~27 GPU-hours of development; the first viability test costs under $1. The service is private (IAM only), capped at one instance, and scales to zero (`deploy/medgemma/`).
+- **Compute — an NVIDIA L4 in our own GCP project.** Self-hosted weights on rented hardware, so no text goes to a vendor's model API. Cloud Run GPU is the intended home — private (IAM only), one instance, scales to zero, about $1.16/hour including the CPU and memory it requires (`deploy/medgemma/`) — but GPU quota was refused on a new project, so development currently runs on a Compute Engine VM at about $0.71/hour, billed while it runs rather than while it works. Roughly $31 across ~27 GPU-hours either way. See `docs/implementation-plan.md`.
 - **Serving — Railway** (Postgres + FastAPI) **and Vercel** (React dashboard), roughly \$5/month. No GPU in the serving path.
 
 GCP is therefore the compute platform, but deliberately **not** the serving tier. HIPAA-eligible hosting becomes a requirement when a design partner's real PHI arrives — a post-pilot migration, not an MVP one (see §7).
