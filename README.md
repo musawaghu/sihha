@@ -159,10 +159,10 @@ de-identification clears the ≥0.99 gate.
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | 0.994 synthetic; 17/18 categories at 1.000 |
-| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | **FAIL** on 20 synthetic notes: medications 0.830, conditions 0.605. Precision 0.95–0.99; recall is the gap |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 20 synthetic notes: medications **0.961 PASS**, conditions **0.702 FAIL**. Condition recall (0.545) is the open problem |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | not built — data is a free download |
-| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 16.5 s/note end to end on an L4 (de-ID, extraction, coding), Q8. Notes that exhaust the output budget take ~85 s and fail |
+| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 17.0 s/note end to end on an L4 (de-ID, extraction, coding), Q8; p95 20.4 s |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains

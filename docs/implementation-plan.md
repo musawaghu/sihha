@@ -13,38 +13,44 @@ a lawyer's review of those licences.
 | De-identification | **Working** — 0.994 span recall on synthetic, 17/18 categories at 1.000, 74 ms/doc. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
 | Steps 1, 3, 4, 5 | **Built, and scored against the real model.** First full eval: 20 synthetic notes on an L4, median 16.5 s/note. **Both types below the 0.85 gate** — see below |
-| Extraction quality | medication F1 **0.830** (P 0.951, R 0.736), condition F1 **0.605** (P 0.991, R 0.436). Assertion accuracy 1.000 / 0.713. Code accuracy 0.962 / 0.757, retriever recall@5 1.000 / 0.826. **Precision is not the problem; recall is** |
+| Extraction quality | **Medications pass:** F1 **0.961** (P 1.000, R 0.925), assertion 1.000, code accuracy 0.990, retriever recall@5 1.000. **Conditions fail:** F1 **0.702** (P 0.986, R 0.545), assertion 0.736, code 0.785. Zero extraction failures; median 17.0 s/note, p95 20.4 s |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Everything else | Not started. `ml/`, `api/`, `audit/` are empty packages |
 
-## Why recall is low — three causes, measured separately
+## Recall: three causes, two fixed
 
-Run: 20 synthetic notes, MedGemma 1.5 4B Q8, temperature 0, on an L4. Rerunning gives
-byte-identical scores, so these are deterministic effects, not sampling noise.
+20 synthetic notes, MedGemma 1.5 4B Q8, temperature 0, on an L4. Rerunning gives identical
+scores, so every effect below is deterministic, not sampling noise.
 
-1. **Output truncation loses whole notes (~15%).** Three of the 20 notes generated past the
-   4096-token `llm_max_tokens` budget; the client rejects truncated JSON and files an
-   `extraction_failed` review item, so those notes contribute nothing. They held 14.2% of
-   gold medication mentions and 15.2% of conditions, which alone caps recall at ~0.85. The
-   failing notes are not the longest — they are the densest, so a character-count guard
-   would not predict them. `num_ctx` is 8192, so raising the output budget needs a larger
-   context too.
-2. **De-identification destroys ~5.5% of clinical entities.** Measured directly against the
-   redacted text: 6 of 106 drug mentions and 14 of 264 condition mentions no longer survive.
-   Presidio tags `apixaban` as a person's name, the redactor writes a realistic surrogate,
-   and the model reports a drug called "Emeka Zhao". This is the precision filter's
-   remaining blind spot and it also produces every spurious entity in the run — without
-   de-ID, precision is exactly 1.000.
-3. **The model genuinely under-reports conditions.** With truncation and de-ID both
-   accounted for, condition recall is still only ~0.51. It finds ~6 conditions per note
-   where gold has ~10.5 distinct ones. Deduplication is not the cause: the prompt already
-   says to list repeated mentions separately, and distinct-concept counting (211, not 264)
-   does not close the gap. Assertion accuracy of 0.713 points the same way — past medical
-   history is where it struggles, both in finding items and in labelling them `historical`.
+| | Medications | Conditions |
+|---|---|---|
+| First run | 0.830 | 0.605 |
+| + 8192-token budget, sectioned prompt | 0.893 | 0.685 |
+| + de-ID drug guard | **0.961** | **0.702** |
 
-Medications are close: excluding truncated notes, recall is ~0.86 against precision 0.951,
-which clears the gate. Conditions are the real work.
+1. **Output truncation was losing whole notes — fixed.** Three of 20 notes ran past the
+   4096-token budget; the client rejects truncated JSON, so those notes scored zero. They
+   held 14.2% of gold medications and 15.2% of conditions, capping recall at ~0.85 before
+   the model was judged at all. The overflowing notes were the densest, not the longest, so
+   no character-count guard would have predicted them. `llm_max_tokens` is now 8192 with a
+   16384 context. Extraction failures went 3 → 1 → **0**, and p95 latency fell to 20.4 s
+   because no note grinds to the cap any more.
+2. **De-identification was destroying clinical entities — fixed for drugs.** Presidio read
+   `apixaban` in a numbered discharge list as a person's name, so a realistic surrogate
+   produced "1. Emeka Zhao 5 mg PO twice daily". 6 of 106 gold medication mentions were
+   destroyed; now 0, with PHI recall unchanged at 0.994 and over-redactions down from 311 to
+   249. Medication precision reached exactly 1.000 — every spurious drug had been a
+   surrogate. **14 of 264 condition mentions are still destroyed** by a different class of
+   false positive: hospital and place names swallowing adjacent diagnosis text, which is why
+   `St. Aldwyn's Hospital` still shows up as a predicted condition.
+3. **The model genuinely under-reports conditions — open.** Recall 0.545 against precision
+   0.986: it finds ~7 conditions per note where gold has ~10.5 distinct ones. Deduplication
+   is not the cause — the prompt says to list repeats separately, and distinct-concept
+   counting (211, not 264) does not close the gap. Assertion accuracy 0.736 points the same
+   way: past medical history is where it both misses items and mislabels them `present`
+   instead of `historical`. Walking the model through the note section by section bought
+   +0.08; the next lever is a second pass dedicated to conditions.
 
 ## Compute: GPU quota, and the VM that works around it
 
