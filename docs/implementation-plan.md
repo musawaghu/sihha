@@ -12,9 +12,33 @@ a lawyer's review of those licences.
 |---|---|
 | De-identification | **Working** — 0.994 span recall on synthetic, 17/18 categories at 1.000, 74 ms/doc. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
-| Steps 1, 3, 4, 5 | **Built and unit-tested, not yet run against a model.** Client, extraction, code assignment, eval harness. Waiting on a MedGemma endpoint |
+| Steps 1, 3, 4, 5 | **Built and unit-tested; first real-model run done locally.** MedGemma 1.5 4B Q8 returned schema-valid output at ~15 s per note for the extraction call, identical on repeat runs. The 20-note eval was stopped at 10 notes, before scoring, when compute moved to Cloud Run |
+| Early quality signals | One synthetic note, unscored: past-history items marked `present` (gold says `historical`); repeated mentions collapsed into one; a negated condition filed as a lab finding. Prompt changes wait for the scored eval |
+| Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Needs a GCP account with billing and a `gcloud auth login` |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Everything else | Not started. `ml/`, `api/`, `audit/` are empty packages |
+
+## Next session
+
+1. **GCP account** with billing enabled (a free-trial account may need upgrading before GPUs
+   are allowed), then `gcloud auth login`. Pick a project or create `sihha-dev`, and set a
+   $40 budget alert — it emails, it does not stop spending.
+2. **Deploy:** `PROJECT=<id> deploy/medgemma/deploy.sh` — enables the APIs, builds the image
+   in Cloud Build (~10–15 min), deploys a private service.
+3. **Run the eval through an authenticated local proxy** — no public URL:
+
+   ```bash
+   gcloud run services proxy sihha-medgemma --region us-central1 --port 8081   # keep running
+   SIHHA_LLM_ENDPOINT=http://localhost:8081/v1 SIHHA_LLM_MODEL=sihha-medgemma \
+       python eval/extraction_eval.py --limit 20          # then again with --no-deid
+   ```
+
+   The proxy makes the endpoint loopback, which the client's endpoint gate accepts, while
+   the hop to Cloud Run stays authenticated and encrypted. The first request waits for a cold
+   start, so warm the service up with one request before timing anything.
+4. **Demand check:** draft the LinkedIn post and waitlist around a real before/after example
+   from a synthetic note. Open question: is the audience hospital buyers, investors, or
+   general visibility?
 
 ## Order of work
 
@@ -29,12 +53,22 @@ Thin client over an OpenAI-compatible endpoint. No framework.
 - `Settings` gains `llm_endpoint`, `llm_model`, `llm_temperature` (0.0 — extraction must be
   reproducible for the auditability NFR).
 
-Runs on **GCP Cloud Run GPU** (L4, per-second, scales to zero), ~$18 across development.
-Single vendor on purpose: routing per corpus would mean a config typo could send n2c2 text to
-an unapproved endpoint. L4 supports bfloat16, so run bf16 or Q8 rather than Q4.
+Runs on **GCP Cloud Run GPU** (L4, per-second, scales to zero) at about **$1.16/hour** — the
+GPU plus the 4 vCPU and 16 GiB that Cloud Run requires alongside it — so ~$31 across
+development. (An earlier $18 estimate counted the GPU alone.) Single vendor on purpose:
+routing per corpus would mean a config typo could send n2c2 text to an unapproved endpoint.
+
+Served by Ollama from an image with **MedGemma 1.5 4B at Q8** baked in (`deploy/medgemma/`):
+private (IAM only), one instance at most, scale to zero, zonal redundancy off. Idle instances
+linger up to ~15 minutes before shutting down, and that time is billed. Ollama's CUDA 13
+backend crashed on first load in local testing; the image pins the CUDA 12 backend.
+
+Left unconstrained, MedGemma 1.5 opens with a reasoning trace before its answer. The client
+always sends the JSON schema, so constrained decoding suppresses it.
 
 Before running n2c2 text on Cloud Run, confirm its DUA allows processing on your own cloud
-account. If it does not, run those batches on the local GPU.
+account. If it does not, the n2c2 benchmarks need another host — decide that when the DUA is
+read. Running locally is ruled out for now.
 
 ### 2. De-identification surrogates — `pipeline/stages/deid.py`
 
@@ -186,4 +220,6 @@ Recorded so they are not relitigated.
 | Academic now, commercial after legal review | MIMIC is research-only, n2c2's company DUA allows evaluation but not products, and the Indiana reports may not be redistributed. A lawyer reviews all of it before any commercial use |
 | MIMIC-IV deferred | Heavy credentialing and a research-only licence. Its unique value — notes linked to readmission outcomes — is the reason to revisit it |
 | Risk model on UCI Diabetes 130 | The only free readmission dataset with real outcomes and no credentialing; CC BY 4.0. Gate reset to 0.66 to match its published baselines |
+| Compute on Cloud Run, not locally | Owner's call. Local ran fine (RTX 2060 Super, ~15 s per note) but is ruled out. About $1.16/hour, ~$31 across development |
+| MedGemma 1.5 4B at Q8, served by Ollama | The newer release, stronger on EHR tasks. Q8 is the tested build and cold-starts faster than bf16 |
 | Radiology: Indiana for development, n2c2 2011 as the benchmark | Indiana is available today; n2c2 2011's UPMC radiology reports come under the same DUA as the other benchmarks |

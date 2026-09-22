@@ -32,7 +32,7 @@ Two models do the work, and they never overlap: **MedGemma reads text**, the **r
 
 **Infrastructure:** documents are processed in **batch** and results precomputed; the serving tier only reads them. Nothing is computed on request, which is honest to Sihha's analytics-first purpose.
 
-- **Compute — GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero). Self-hosted weights on rented hardware, so no text goes to a vendor's model API. Roughly 27 GPU-hours across development, about $18.
+- **Compute — GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero). Self-hosted weights on rented hardware, so no text goes to a vendor's model API. About $1.16/hour — the L4 plus the 4 vCPU and 16 GiB Cloud Run requires alongside it — so roughly $31 across ~27 GPU-hours of development; the first viability test costs under $1. The service is private (IAM only), capped at one instance, and scales to zero (`deploy/medgemma/`).
 - **Serving — Railway** (Postgres + FastAPI) **and Vercel** (React dashboard), roughly \$5/month. No GPU in the serving path.
 
 GCP is therefore the compute platform, but deliberately **not** the serving tier. HIPAA-eligible hosting becomes a requirement when a design partner's real PHI arrives — a post-pilot migration, not an MVP one (see §7).
@@ -63,7 +63,7 @@ Health systems know this is a problem (evidenced by large payers like CVS active
 | Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set |
 | De-identification recall (PHI caught) | ≥ 0.99 (false negatives are the highest-risk failure mode) |
 | Readmission risk model AUC | ≥ 0.66 on UCI Diabetes 130-US Hospitals — the best published baseline there (XGBoost, 0.667). The earlier 0.70 target assumed MIMIC-IV features |
-| End-to-end processing latency per document | < 30 seconds. To be measured, not estimated — this target was set for a rules-based pipeline running at 72 ms/doc, and an SLM pass is orders of magnitude slower. For a batch architecture, throughput is the operative number. |
+| End-to-end processing latency per document | < 30 seconds. First measurement: ~15 s for the extraction call alone (MedGemma 1.5 4B Q8 on an RTX 2060 Super, ~700 output tokens), before the code-selection call. To be measured on the deployment host, not estimated — this target was set for a rules-based pipeline running at 72 ms/doc. For a batch architecture, throughput is the operative number. |
 | Pilot design partner onboarded | 1 within 6 months of MVP completion |
 
 ---
@@ -196,13 +196,15 @@ Ingestion → De-identification → SLM extraction → Code validation (RxNorm/I
 
 **Canonical data model:** coded structured records in Postgres — RxNorm/ICD-10 codes assigned by retrieval-and-selection, with source spans and model provenance. FHIR/CCD remain accepted ingest formats. OMOP CDM is no longer the internal model; it becomes an *export* in Phase 2 if a design partner asks for it, which is a view over coded data rather than a re-architecture.
 
-**Model strategy:** **MedGemma 4B**, self-hosted. Chosen over the alternatives on three grounds: a 128K context window that fits a full discharge summary, training on clinical and EHR text rather than literature, and Health AI Developer Foundations terms that permit commercial use.
+**Model strategy:** **MedGemma 1.5 4B**, self-hosted. Chosen over the alternatives on three grounds: a 128K context window that fits a full discharge summary, training on clinical and EHR text rather than literature, and Health AI Developer Foundations terms that permit commercial use.
 
 Rejected alternatives, recorded so the decision isn't relitigated:
 - **BioMistral-7B** — a 2,048-token context truncates most discharge summaries, it was pretrained on PubMed literature rather than clinical notes, and its authors explicitly advise against production deployment.
 - **John Snow Labs Medical LLM** — strong clinical accuracy, but the published weights are CC-BY-NC-ND and commercial use requires a paid licence.
 
-Served on an NVIDIA L4, which supports bfloat16, so the model runs at bf16 or Q8 rather than being forced down to Q4 — worth the quality given that MedGemma's instruction tuning targets clinical QA rather than structured extraction.
+Served by Ollama on an NVIDIA L4, from an image with the weights baked in, at **Q8**: the build tested so far, and faster to cold-start than bf16. Revisit bf16 if extraction F1 lands just below the gate, since MedGemma's instruction tuning targets clinical QA rather than structured extraction.
+
+Left unconstrained, MedGemma 1.5 opens its reply with a reasoning trace ("thinking") before the answer. Every call therefore uses schema-constrained decoding, and the client rejects any reply that fails the schema.
 
 **Deployment:** batch precompute, static serving.
 
@@ -239,6 +241,7 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 | Prompt injection via ingested clinical text | Newly live now that a model reads ingested documents. Strict output schema, validation before persistence, and no interpolation of model output into downstream prompts or queries |
 | Summarization is a commodity | Epic ships native note summarization, and any team can pipe a note through an LLM. The defensible layer is **coded, validated, joinable output** — which is the reason RxNorm/ICD-10 survived the decision to drop OMOP |
 | Single-GPU throughput as corpus size grows | The batch architecture absorbs this for MVP — throughput, not latency, is the operative measure. Revisit if a design partner needs live per-document processing |
+| **Demand is unvalidated** | Test it before major decisions: a LinkedIn post and waitlist designed to produce 20-minute calls with target buyers (clinical analytics leads, care management directors). Count calls and stated costs, not sign-ups — a waitlist from a personal network measures curiosity. The post must not claim HIPAA compliance (no BAA or HIPAA-eligible hosting yet) or quote any non-synthetic result |
 | Self-graded de-identification accuracy | Current 0.994 recall is measured on a synthetic corpus whose generator and recognizers share an author. n2c2 2014 gold PHI remains the benchmark that decides production readiness; no SLM de-ID pass should be added before that measurement |
 
 ---
@@ -246,14 +249,16 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 ## 10. Milestones (Indicative)
 
 1. **Done:** De-identification pipeline — 0.994 span recall on synthetic, 17/18 categories at 1.000, realistic surrogates with per-document date shifting. Remaining: a geographic-recall gazetteer (currently 0.966) and validation against n2c2 gold PHI
-2. **Built, awaiting a model endpoint:** Model runtime — structured-output client, self-hosted-endpoint enforcement
+2. **Built; first local run done; Cloud Run deployment written, not yet run:** Model runtime — structured-output client, self-hosted-endpoint enforcement
 3. **Built, awaiting a model endpoint:** SLM extraction stage (medications, diagnoses, lab findings) with source-span resolution and assertion status
 4. **Built, awaiting a model endpoint:** Retrieve-then-select code assignment, review queue for failures
 5. **Built, awaiting a model endpoint:** Extraction evaluation harness against the ≥0.85 F1 gate
-6. **Next:** Readmission risk model + SHAP explainability, trained on UCI Diabetes 130-US Hospitals — a free download, so nothing blocks it
+6. **Then:** Readmission risk model + SHAP explainability, trained on UCI Diabetes 130-US Hospitals — a free download, so nothing blocks it
 7. **Weeks 15–18:** FastAPI backend and dashboard; deploy to Railway + Vercel
 8. **Weeks 19–20:** End-to-end testing, security review
 9. **Week 21+:** Design partner outreach and pilot onboarding
+
+**Alongside:** the demand check (§9) — a LinkedIn post and waitlist, measured by buyer calls.
 
 Only the n2c2 benchmarks sit behind an access queue. Everything else runs on synthetic data or free downloads.
 

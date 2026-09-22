@@ -104,15 +104,18 @@ python eval/extraction_eval.py --limit 50
 
 ### Model runtime
 
-Inference runs on **GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero) —
-roughly 27 GPU-hours across development, about $18. The weights run on rented hardware
-Sihha controls, so no text reaches a vendor's model API. Before running n2c2 text there,
-confirm the DUA allows processing on your own cloud account; if not, use a local GPU.
+Inference runs on **GCP Cloud Run GPU** (NVIDIA L4, per-second billing, scales to zero) at
+about $1.16/hour including the CPU and memory Cloud Run requires — roughly $31 across
+development. The weights run on rented hardware Sihha controls, so no text reaches a
+vendor's model API. Before running n2c2 text there, confirm the DUA allows processing on
+your own cloud account.
 
-Local [Ollama](https://ollama.com) is fine for smoke tests on synthetic data:
+MedGemma 1.5 4B (Q8) is served by Ollama from a private Cloud Run service:
 
 ```bash
-ollama pull medgemma-4b-it
+PROJECT=<your-project-id> deploy/medgemma/deploy.sh      # build + deploy, private
+gcloud run services proxy sihha-medgemma --region us-central1 --port 8081   # keep running
+export SIHHA_LLM_ENDPOINT=http://localhost:8081/v1 SIHHA_LLM_MODEL=sihha-medgemma   # second terminal
 ```
 
 Latency is **measured, not estimated**. The <30s gate was set when the pipeline was
@@ -156,7 +159,7 @@ de-identification clears the ≥0.99 gate.
 | Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | built; not yet run against MedGemma |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | not built — data is a free download |
-| End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID; SLM pass not yet measured |
+| End-to-end latency per document | < 30s | pipeline instrumentation | 72 ms/doc for de-ID; ~15 s for the extraction call (local RTX 2060, Q8); Cloud Run not yet measured |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains
