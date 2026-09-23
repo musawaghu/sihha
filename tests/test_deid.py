@@ -339,6 +339,26 @@ def test_dosed_drug_name_is_not_read_as_a_person():
     assert "Nadia" not in redacted.text  # a real name still goes
 
 
+def test_a_field_label_decides_the_category_over_a_pattern_guess(deidentifier):
+    """"MRN: 6088743" was redacted as a date -- seven digits also read as one.
+
+    Both readings cover the identical characters at the identical score, so
+    neither width nor confidence separates them. The label is the stronger
+    evidence: it states the category rather than inferring it. Getting this
+    wrong swaps a date into an MRN field, which reads as corrupt to anyone
+    who opens the note.
+    """
+    text = "MRN: 6088743\nAccount Number: ACCT-8995970\n"
+    found = {phi.category: phi.span.text for phi in deidentifier.detect(text)}
+
+    assert found.get(PHICategory.MRN) == "6088743"
+    assert found.get(PHICategory.ACCOUNT) == "ACCT-8995970"
+
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    surrogate = redacted.text.splitlines()[0].removeprefix("MRN: ")
+    assert surrogate.isdigit(), f"an MRN surrogate should be digits, got {surrogate!r}"
+
+
 def test_lower_case_diagnoses_are_not_treated_as_places(deidentifier):
     """Presidio reads "sepsis" and "atrial fibrillation" as LOCATION.
 

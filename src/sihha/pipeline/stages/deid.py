@@ -271,9 +271,13 @@ class Deidentifier:
         results = self._analyzer.analyze(
             text=text, language="en", score_threshold=self._min_score
         )
-        candidates = self._to_phi_spans(text, results)
-        candidates.extend(self._labelled_field_spans(text))
+        # Evidence-backed spans first: overlap resolution breaks ties in this
+        # order, and a field label states the category outright where a
+        # recogniser only infers it from shape. "MRN: 6088743" was being
+        # redacted as a date, because seven digits also read as one.
+        candidates = self._labelled_field_spans(text)
         candidates.extend(self._title_name_spans(text))
+        candidates.extend(self._to_phi_spans(text, results))
         return self._resolve_overlaps(candidates)
 
     def deidentify(self, document: Document) -> tuple[Document, dict[str, str]]:
@@ -497,7 +501,11 @@ class Deidentifier:
         ordering by width means the container wins, and no overlapping cluster
         can leave part of an identifier behind.
 
-        Confidence still breaks ties between equal-width readings.
+        Confidence breaks ties between equal-width readings, and input order
+        breaks what confidence cannot: two readings of the identical
+        characters at the identical score. `sorted` is stable, so the caller
+        decides that case by passing evidence-backed spans -- a labelled field,
+        a clinical title -- ahead of recogniser guesses.
         """
         ordered = sorted(
             spans,
