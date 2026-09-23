@@ -147,6 +147,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path("frontend/public/demo.json"))
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--examples", type=int, default=3)
+    parser.add_argument("--model", default="MedGemma 1.5 4B (Q8)")
     args = parser.parse_args()
 
     source = get_settings().data_source.value
@@ -162,6 +163,13 @@ def main() -> int:
     documents = [json.loads(line) for line in args.results.read_text(encoding="utf-8").splitlines()]
     bundle = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        # The dashboard footer states what produced the page: this system is
+        # meant to be auditable, so a screenshot has to carry its own origin.
+        "provenance": {
+            "model": args.model,
+            "corpus": f"{len(documents)} synthetic notes",
+            "risk_corpus": "UCI Diabetes 130 (CC BY 4.0)",
+        },
         "documents": documents,
         "risk": risk_section(args.data, args.seed, args.examples),
     }

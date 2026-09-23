@@ -1,16 +1,22 @@
 /**
- * The readmission model: what drives it in general, and what drove one
- * admission in particular (FR-17).
+ * The readmission model: what drives it across admissions, and what drove
+ * three in particular (FR-17).
  *
- * This reads a different corpus from the document view, and says so on the
- * page. The model takes structured ICD-9 features; the pipeline emits ICD-10
- * from notes. Until the condition-group crosswalk exists these are two real
- * halves shown side by side, not one flow.
+ * Risk tiers follow Design.md: >= 0.70 danger, 0.40-0.69 attention, below
+ * that confirm. The tier colours the numeral and the word beneath it, never a
+ * filled pill. Contribution bars sit behind their labels at 12% of the row's
+ * own colour — positive pushes risk up in danger red, negative pulls it down
+ * in confirm green.
+ *
+ * This tab reads a different corpus from the document view and says so. The
+ * model takes structured ICD-9 features; the pipeline emits ICD-10 from
+ * notes. Until the condition-group crosswalk exists these are two real halves
+ * shown side by side, never one implied to feed the other.
  */
 
-function band(probability) {
-  if (probability >= 0.4) return "high";
-  if (probability >= 0.15) return "moderate";
+function tier(probability) {
+  if (probability >= 0.7) return "high";
+  if (probability >= 0.4) return "moderate";
   return "low";
 }
 
@@ -19,39 +25,46 @@ export default function Risk({ risk }) {
 
   return (
     <div className="risk">
-      <section className="risk-head">
-        <h2>30-day readmission risk</h2>
+      <section className="section-head">
+        <h1>30-day readmission risk</h1>
         <p>
-          Trained on {risk.encounters_scored.toLocaleString()} held-out admissions.
-          AUROC <strong>{risk.auroc}</strong>, PR-AUC <strong>{risk.pr_auc}</strong> against
-          a {(risk.positive_rate * 100).toFixed(1)}% readmission rate.
+          Scored on{" "}
+          <span className="num">{risk.encounters_scored.toLocaleString()}</span>{" "}
+          held-out admissions. AUROC <span className="num">{risk.auroc}</span>,
+          PR-AUC <span className="num">{risk.pr_auc}</span> against a{" "}
+          <span className="num">{(risk.positive_rate * 100).toFixed(1)}%</span>{" "}
+          readmission rate.
         </p>
-        <p className="provenance">{risk.source}</p>
       </section>
 
       <section className="drivers">
-        <h3>What moves the score, across all admissions</h3>
-        <div className="bars">
+        <h2>What moves the score, across all admissions</h2>
+        <div style={{ marginTop: "var(--space-4)" }}>
           {risk.drivers.map((driver) => (
-            <div className="bar-row" key={driver.feature}>
+            <div
+              className="bar-row"
+              key={driver.feature}
+              style={{ "--bar-width": `${(driver.mean_abs_shap / widest) * 100}%` }}
+            >
               <span className="bar-name">{driver.feature}</span>
-              <span className="track">
-                <span
-                  className="fill"
-                  style={{ width: `${(driver.mean_abs_shap / widest) * 100}%` }}
-                />
-              </span>
               <span className="bar-value">{driver.mean_abs_shap.toFixed(3)}</span>
             </div>
           ))}
         </div>
+        <p className="model-note" style={{ marginTop: "var(--space-4)" }}>
+          mean |SHAP| in log-odds · {risk.source}
+        </p>
       </section>
 
-      <section className="examples">
-        <h3>Three admissions, scored</h3>
-        <p className="hint">
-          Every score comes apart into the features that produced it. A bar to the
-          right pushed the risk up, to the left pulled it down.
+      <section>
+        <h2>Three admissions, scored</h2>
+        <p
+          className="hint"
+          style={{ margin: "var(--space-2) 0 var(--space-5)", maxWidth: "var(--width-prose)" }}
+        >
+          Every score comes apart into the features that produced it. The
+          contributions are additive in log-odds and sum back to the model's own
+          output, which is asserted by a test rather than assumed.
         </p>
 
         <div className="example-grid">
@@ -60,37 +73,32 @@ export default function Risk({ risk }) {
               ...example.contributions.map((c) => Math.abs(c.contribution)),
             );
             return (
-              <article className="example" key={index}>
-                <header className={`score ${band(example.probability)}`}>
-                  <span className="probability">
+              <article className="card compact" key={index}>
+                <div className={`score ${tier(example.probability)}`}>
+                  <span className="value">
                     {(example.probability * 100).toFixed(1)}%
                   </span>
-                  <span className="score-label">
-                    {band(example.probability)} risk
-                    <em>
+                  <span className="tier">
+                    <span className="caption">{tier(example.probability)} risk</span>
+                    <span className="model-note">
                       {example.readmitted
                         ? "readmitted within 30 days"
                         : "not readmitted"}
-                    </em>
+                    </span>
                   </span>
-                </header>
+                </div>
 
                 <ul className="contributions">
                   {example.contributions.map((c) => (
-                    <li key={c.feature}>
+                    <li
+                      key={c.feature}
+                      className={c.contribution >= 0 ? "up" : "down"}
+                      style={{
+                        "--bar-width": `${(Math.abs(c.contribution) / largest) * 100}%`,
+                      }}
+                    >
                       <span className="c-name">
-                        {c.feature}
-                        <em>{c.value}</em>
-                      </span>
-                      <span className="c-track">
-                        <span className="c-axis" />
-                        <span
-                          className={`c-fill ${c.contribution >= 0 ? "up" : "down"}`}
-                          style={{
-                            width: `${(Math.abs(c.contribution) / largest) * 50}%`,
-                            [c.contribution >= 0 ? "left" : "right"]: "50%",
-                          }}
-                        />
+                        {c.feature} <em>{c.value}</em>
                       </span>
                       <span className="c-value">
                         {c.contribution >= 0 ? "+" : "−"}

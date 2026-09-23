@@ -7,7 +7,8 @@ import Risk from "./Risk.jsx";
 /**
  * Read-only review of precomputed results, which is what the MVP serves.
  * Nothing is computed on request: `demo.json` is written by
- * scripts/export_demo_data.py after a batch run.
+ * scripts/export_demo_data.py after a batch run, and the footer states what
+ * produced it because this system is meant to be auditable.
  */
 export default function App() {
   const [data, setData] = useState(null);
@@ -32,8 +33,8 @@ export default function App() {
       <div className="loading">
         <h1>No results to show</h1>
         <p>
-          {error}. Run <code>scripts/run_pipeline.py</code> then{" "}
-          <code>scripts/export_demo_data.py</code> to produce it.
+          {error}. Run <code>scripts/run_pipeline.py</code>, then{" "}
+          <code>scripts/export_demo_data.py</code>, to produce it.
         </p>
       </div>
     );
@@ -42,71 +43,74 @@ export default function App() {
   if (!data) return <div className="loading">Loading results…</div>;
 
   const doc = data.documents[current];
+  const provenance = data.provenance ?? {};
 
   return (
     <div className="app">
-      <header className="masthead">
-        <div className="brand">
-          <h1>Sihha</h1>
-          <span className="tagline">Clinical document review</span>
-        </div>
+      <nav className="nav">
+        <span className="wordmark">Sihha</span>
 
-        <nav className="tabs">
+        <div className="nav-items">
           <button
             type="button"
-            className={tab === "documents" ? "active" : ""}
+            className={`nav-item ${tab === "documents" ? "active" : ""}`}
             onClick={() => setTab("documents")}
           >
-            Documents <span className="count">{data.documents.length}</span>
+            Documents <span className="num">{data.documents.length}</span>
           </button>
           <button
             type="button"
-            className={tab === "risk" ? "active" : ""}
+            className={`nav-item ${tab === "risk" ? "active" : ""}`}
             onClick={() => setTab("risk")}
           >
             Readmission risk
           </button>
-        </nav>
+        </div>
 
         <p className="provenance">
-          Synthetic documents · de-identified before extraction · no real patient data
+          Synthetic documents · de-identified before extraction
         </p>
-      </header>
+      </nav>
 
       {tab === "risk" ? (
         <Risk risk={data.risk} />
       ) : (
         <main className="workspace">
           <aside className="doc-list">
-            {data.documents.map((doc, index) => (
+            <div className="doc-list-head">
+              <span className="caption">Documents</span>
+            </div>
+            {data.documents.map((item, index) => (
               <button
                 type="button"
-                key={doc.document_id}
+                key={item.document_id}
                 className={`doc-item ${index === current ? "active" : ""}`}
                 onClick={() => {
                   setCurrent(index);
                   setSelected(null);
                 }}
               >
-                <span className="doc-id">{doc.document_id}</span>
+                <span className="doc-id">{item.document_id}</span>
                 <span className="doc-meta">
-                  {doc.entities.length} entities
-                  {doc.review_items.length > 0 && (
-                    <em className="flag">{doc.review_items.length} to review</em>
+                  <span className="num">{item.entities.length}</span> entities
+                  {item.review_items.length > 0 && (
+                    <span className="badge attention">
+                      {item.review_items.length} to review
+                    </span>
                   )}
                 </span>
               </button>
             ))}
           </aside>
 
-          <section className="document">
-            <div className="doc-head">
-              <h2>{doc.document_id}</h2>
-              <div className="doc-actions">
-                <span className="timing">
+          <section className="reading">
+            <div className="record-head">
+              <h1>{doc.document_id}</h1>
+              <div className="record-actions">
+                <span className="num">
                   {doc.processing_seconds?.toFixed(1)}s end to end
                 </span>
-                <label className="toggle">
+                <label className="toggle" htmlFor="show-phi">
                   <input
                     type="checkbox"
                     id="show-phi"
@@ -119,37 +123,72 @@ export default function App() {
             </div>
 
             {doc.summary && (
-              <div className="summary">
+              <div className="card summary">
                 <h3>Summary</h3>
                 <p>{doc.summary}</p>
               </div>
             )}
 
-            <NoteView
-              doc={doc}
-              showPhi={showPhi}
-              selected={selected}
-              onSelect={setSelected}
-            />
+            <div className="card">
+              <div className="legend">
+                <span>
+                  <i className="dot medication" /> <span className="caption">Medication</span>
+                </span>
+                <span>
+                  <i className="dot condition" /> <span className="caption">Condition</span>
+                </span>
+                <span>
+                  <i className="dot lab_finding" /> <span className="caption">Lab finding</span>
+                </span>
+                {showPhi && (
+                  <span>
+                    <i className="dot redacted" />{" "}
+                    <span className="caption">Replaced identifier</span>
+                  </span>
+                )}
+              </div>
+
+              <div style={{ marginTop: "var(--space-5)" }}>
+                <NoteView
+                  doc={doc}
+                  showPhi={showPhi}
+                  selected={selected}
+                  onSelect={setSelected}
+                />
+              </div>
+            </div>
           </section>
 
-          <section className="record">
-            <Entities
-              doc={doc}
-              selected={selected}
-              onSelect={setSelected}
-            />
-          </section>
+          <aside className="rail">
+            <Entities doc={doc} selected={selected} onSelect={setSelected} />
+          </aside>
         </main>
       )}
 
       <footer>
-        <p>
-          Generated {new Date(data.generated_at).toLocaleString()} from a batch run.
-          The document view and the risk model read different corpora — the model takes
-          structured ICD-9 features, the pipeline emits ICD-10 from notes, and the
-          crosswalk between them is not built yet.
-        </p>
+        <div className="footer-inner">
+          <p>
+            The document view and the risk model read different corpora. The model
+            takes structured ICD-9 features; the pipeline emits ICD-10 from notes.
+            The crosswalk between them is not built yet, so neither view feeds the
+            other.
+          </p>
+          <div className="provenance-list">
+            <span>
+              <strong>model</strong> {provenance.model ?? "unknown"}
+            </span>
+            <span>
+              <strong>documents</strong> {provenance.corpus ?? "synthetic"}
+            </span>
+            <span>
+              <strong>risk data</strong> {provenance.risk_corpus ?? "UCI Diabetes 130"}
+            </span>
+            <span>
+              <strong>processed</strong>{" "}
+              {new Date(data.generated_at).toLocaleString()}
+            </span>
+          </div>
+        </div>
       </footer>
     </div>
   );
