@@ -132,15 +132,40 @@ itself when the eval finishes, so billing ends whether it took 80 minutes or 130
 `--max-run-duration=3h` stays as the second net. The boot disk survives, so start the
 instance the next day, copy `report.txt` off, and stop it again.
 
-**2. Confirm the Formspree form.** A new form holds its first submission until the owner
+**2. Then snapshot the disk and delete the VM.** A stopped instance costs nothing, but its
+100 GB `pd-balanced` boot disk bills at about **$0.10/GB/month — roughly $10/month** whether
+or not anything runs. (An earlier note in this repo said ~$1/month. That was wrong by a
+factor of ten; `pd-standard` is $0.04/GB and this disk is not that.) It holds the CUDA image
+and MedGemma's 5 GB, which is what makes a restart two minutes rather than fifteen — worth
+keeping while the eval is pending, not worth $120 a year afterwards.
+
+```bash
+gcloud compute snapshots create sihha-medgemma-ready \
+    --source-disk sihha-medgemma-vm --source-disk-zone us-central1-a
+gcloud compute instances delete sihha-medgemma-vm --zone us-central1-a   # removes the disk
+```
+
+A snapshot stores only used blocks at roughly a quarter of the rate, so the same contents
+cost well under $1/month and restore in a few minutes:
+
+```bash
+gcloud compute disks create sihha-medgemma-vm --source-snapshot sihha-medgemma-ready \
+    --zone us-central1-a --type pd-balanced
+# then recreate the instance with that disk, per the create command above
+```
+
+Rebuilding from scratch instead is about fifteen minutes and is fully described by
+`deploy/medgemma/` plus the create command above, so deleting outright is also defensible.
+
+**3. Confirm the Formspree form.** A new form holds its first submission until the owner
 confirms by email. Until that is done, every sign-up silently goes nowhere.
 
-**3. Demand check.** The post is drafted and the landing page is live at
+**4. Demand check.** The post is drafted and the landing page is live at
 `sihha-sooty.vercel.app`. A custom domain (~$12/yr) is worth buying before posting — a
 random Vercel subdomain is noticed by exactly the audience being courted. Free-tier
 Formspree caps at 50 submissions a month.
 
-**4. Condition recall**, the one gate still failing at 0.70 against 0.85. Do not tune it
+**5. Condition recall**, the one gate still failing at 0.70 against 0.85. Do not tune it
 further against synthetic data; the next honest signal is i2b2 2010.
 
 ## Order of work
