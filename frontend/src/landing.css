@@ -1,0 +1,270 @@
+/* Landing page — same tokens as the app, same restraint.
+ *
+ * One blue button is the only saturated fill on the page. Everything else is
+ * hairlines, type, and the entity underlines carried over from the review
+ * tool, so the public page and the product look like one thing.
+ */
+
+.button-primary {
+  display: inline-flex;
+  align-items: center;
+  height: var(--height-control);
+  padding: 0 var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  border: none;
+  border-radius: var(--radius-button);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 100ms linear;
+}
+.button-primary:hover { background: var(--color-accent-hover); }
+.button-primary:active { background: var(--color-accent-pressed); }
+.button-primary[disabled] {
+  background: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  height: var(--height-control);
+  padding: 0 var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-button);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 100ms linear;
+}
+.button-secondary:hover { background: var(--color-surface-sunken); }
+
+.landing .nav-item { text-decoration: none; }
+.landing .nav-cta { margin-left: auto; }
+@media (max-width: 760px) {
+  .landing .nav-items { display: none; }
+}
+
+.hero,
+.landing .section,
+.landing .footer-inner {
+  width: 100%;
+  max-width: var(--width-app);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+@media (max-width: 640px) {
+  .hero,
+  .landing .section,
+  .landing .footer-inner { padding-inline: var(--gutter-sm); }
+}
+
+.hero {
+  padding-block: var(--space-10) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.hero h1 {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  max-width: 20ch;
+}
+.hero-lede { margin: 0; font-size: 17px; line-height: 28px; max-width: var(--width-prose); }
+.hero-technical {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+  max-width: var(--width-prose);
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+
+.landing .section {
+  padding-block: var(--space-10) 0;
+  scroll-margin-top: calc(var(--height-nav) + 16px);
+}
+.landing .section > .section-head { margin-bottom: var(--space-6); }
+
+/* ---- stages ------------------------------------------------------------ */
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-5);
+}
+.stage {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.stage-number { color: var(--color-text-muted); }
+.stage .plain { margin: 0; font-size: 15px; line-height: 24px; }
+.stage .technical {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+/* ---- demo -------------------------------------------------------------- */
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 1024px) { .demo { grid-template-columns: 1fr; } }
+
+.demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.demo-caption {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+  max-width: var(--width-prose);
+}
+
+.demo-entities { list-style: none; margin: 0; padding: 0; }
+.demo-entities li {
+  min-height: var(--height-row);
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+  line-height: 20px;
+}
+.demo-entities li:last-child { border-bottom: none; }
+.demo-entities .dot { width: 8px; height: 8px; border-radius: 50%; }
+.demo-entities .dot.medication { background: var(--color-entity-medication); }
+.demo-entities .dot.condition { background: var(--color-entity-condition); }
+.demo-entities .dot.lab_finding { background: var(--color-entity-lab); }
+.demo-entities .code { font-size: 12px; color: var(--color-text-secondary); white-space: nowrap; }
+
+/* ---- numbers and caveats ------------------------------------------------ */
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.number {
+  padding: var(--space-5);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.number:last-child { border-right: none; }
+.number .value { font-size: 28px; line-height: 32px; font-weight: 500; letter-spacing: -0.01em; }
+.number .label { font-size: 13px; line-height: 20px; }
+.number .note { font-size: 12px; line-height: 16px; color: var(--color-text-muted); }
+
+.caveats {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--width-prose);
+}
+.caveats li {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-border-strong);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--color-text-secondary);
+}
+.caveats strong { color: var(--color-text); font-weight: 500; }
+
+/* ---- waitlist ----------------------------------------------------------- */
+.waitlist {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+@media (max-width: 560px) { .field-row { grid-template-columns: 1fr; } }
+
+.field label {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.field .optional { font-weight: 400; color: var(--color-text-muted); }
+
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  padding: 0 var(--space-3);
+  height: var(--height-control);
+}
+.field textarea { height: auto; padding: var(--space-2) var(--space-3); resize: vertical; }
+.field input::placeholder { color: var(--color-text-muted); }
+.field input:hover,
+.field select:hover,
+.field textarea:hover { border-color: var(--color-text-muted); }
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.form-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-muted);
+  max-width: 44ch;
+}
+.form-error { margin: 0; font-size: 13px; line-height: 20px; color: var(--color-danger); }
+
+.waitlist-done { max-width: 640px; }
+.waitlist-done p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  max-width: var(--width-prose);
+}
+
+.landing footer { margin-top: var(--space-10); }

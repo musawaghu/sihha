@@ -1,0 +1,207 @@
+{
+ "generated_at": "2026-09-23T03:33:27+00:00",
+ "provenance": {
+  "model": "MedGemma 1.5 4B (Q8)",
+  "corpus": "12 synthetic notes",
+  "risk_corpus": "UCI Diabetes 130 (CC BY 4.0)"
+ },
+ "document": {
+  "document_id": "synth-20260810-00000",
+  "text": "Lakeshore General Hospital\nDISCHARGE SUMMARY\n============================================================\n\nPatient Name: Anton Rahimi\nMRN: 4300572\nAccount Number: ACCT-7239724\nSSN: 951-27-2217\nDate of Birth: 31-Jan-1965\nAddress: 690 Cedar Hill Road\nPhone: 508-555-0182\nEmail: astrid.marchetti@example-health.org\nInsurance ID: UH947689859\nAdmission Date: August 22, 2023\nDischarge Date: 08/30/2023\nAttending Physician: Callum Bhattacharya, Pulmonology\nProvider License: CT-550371\n\nADMITTING DIAGNOSIS\nchronic kidney disease stage 3\n\nHISTORY OF PRESENT ILLNESS\nThe patient is a 59-year-old woman who presented to the emergency department in Somerville with a three-day history of progressive shortness of breath. Evaluation was consistent with hypothyroidism. History of acute kidney injury. Cannot exclude chronic kidney disease stage 3. Mother with acute kidney injury. \n\nPAST MEDICAL HISTORY\n- sepsis\n- cellulitis\n- AKI\n- atrial fibrillation",
+  "summary": "Anton Rahimi was admitted to Lakeshore General Hospital for a three-day history of progressive shortness of breath, which was attributed to hypothyroidism. He has a history of several conditions including acute kidney injury, sepsis, cellulitis, atrial fibrillation, anemia, and type 2 diabetes mellitus. During his 8-day hospital stay, he was treated with spironolactone, furosemide, albuterol, insulin glargine, pantoprazole, and metoprolol succinate. His discharge diagnoses include acute kidney injury, anemia, and type 2 diabetes mellitus. Follow-up is scheduled with Dr. Ingrid Mwangi on September 9th, 2023. Patients are advised to return if symptoms of cellulitis develop.",
+  "entities": [
+   {
+    "span": {
+     "start": 742,
+     "end": 756,
+     "text": "hypothyroidism"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "hypothyroidism",
+    "concept_id": null,
+    "concept_code": "E03",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   },
+   {
+    "span": {
+     "start": 769,
+     "end": 788,
+     "text": "acute kidney injury"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "acute kidney injury",
+    "concept_id": null,
+    "concept_code": "N17",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   },
+   {
+    "span": {
+     "start": 805,
+     "end": 835,
+     "text": "chronic kidney disease stage 3"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "chronic kidney disease stage 3",
+    "concept_id": null,
+    "concept_code": "N18",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   },
+   {
+    "span": {
+     "start": 895,
+     "end": 901,
+     "text": "sepsis"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "sepsis",
+    "concept_id": null,
+    "concept_code": "A41",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   },
+   {
+    "span": {
+     "start": 904,
+     "end": 914,
+     "text": "cellulitis"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "cellulitis",
+    "concept_id": null,
+    "concept_code": "L03",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   },
+   {
+    "span": {
+     "start": 923,
+     "end": 942,
+     "text": "atrial fibrillation"
+    },
+    "entity_type": "condition",
+    "assertion": "present",
+    "confidence": 1.0,
+    "dosage": null,
+    "frequency": null,
+    "route": null,
+    "value": null,
+    "normalized_name": "atrial fibrillation",
+    "concept_id": null,
+    "concept_code": "I48",
+    "vocabulary_id": "ICD10CM",
+    "mapping_confidence": null
+   }
+  ],
+  "phi_spans": [
+   {
+    "start": 0,
+    "end": 26,
+    "category": "geographic_subdivision"
+   },
+   {
+    "start": 121,
+    "end": 133,
+    "category": "name"
+   },
+   {
+    "start": 139,
+    "end": 146,
+    "category": "medical_record_number"
+   },
+   {
+    "start": 163,
+    "end": 175,
+    "category": "account_number"
+   },
+   {
+    "start": 181,
+    "end": 192,
+    "category": "ssn"
+   },
+   {
+    "start": 208,
+    "end": 219,
+    "category": "date"
+   },
+   {
+    "start": 229,
+    "end": 248,
+    "category": "geographic_subdivision"
+   },
+   {
+    "start": 256,
+    "end": 268,
+    "category": "phone"
+   },
+   {
+    "start": 276,
+    "end": 311,
+    "category": "email"
+   },
+   {
+    "start": 326,
+    "end": 337,
+    "category": "health_plan_beneficiary_id"
+   },
+   {
+    "start": 354,
+    "end": 369,
+    "category": "date"
+   },
+   {
+    "start": 386,
+    "end": 396,
+    "category": "date"
+   },
+   {
+    "start": 418,
+    "end": 437,
+    "category": "name"
+   },
+   {
+    "start": 469,
+    "end": 478,
+    "category": "certificate_license_number"
+   },
+   {
+    "start": 639,
+    "end": 649,
+    "category": "geographic_subdivision"
+   }
+  ],
+  "processing_seconds": 21.262
+ }
+}

@@ -140,6 +140,28 @@ def risk_section(data_path: Path, seed: int, examples: int) -> dict:
     }
 
 
+def preview(document: dict, characters: int) -> dict:
+    """One short document for the public landing page.
+
+    The landing page is served to anyone; the dashboard is not. Trimming here
+    keeps the public payload small and means the full batch does not have to
+    be published to show what the pipeline does.
+    """
+    text = document["text"][:characters]
+    cut = text.rfind("\n\n")  # end on a section break, not mid-sentence
+    if cut > characters // 2:
+        text = text[:cut]
+
+    return {
+        "document_id": document["document_id"],
+        "text": text,
+        "summary": document["summary"],
+        "entities": [e for e in document["entities"] if e["span"]["end"] <= len(text)],
+        "phi_spans": [p for p in document["phi_spans"] if p["end"] <= len(text)],
+        "processing_seconds": document["processing_seconds"],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("data/results/demo.jsonl"))
@@ -148,6 +170,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--examples", type=int, default=3)
     parser.add_argument("--model", default="MedGemma 1.5 4B (Q8)")
+    parser.add_argument("--preview-out", type=Path, default=Path("frontend/public/preview.json"))
+    parser.add_argument("--preview-chars", type=int, default=1100)
     args = parser.parse_args()
 
     source = get_settings().data_source.value
@@ -178,6 +202,14 @@ def main() -> int:
     args.out.write_text(json.dumps(bundle, indent=1), encoding="utf-8")
     kb = args.out.stat().st_size / 1024
     print(f"wrote {args.out} — {len(documents)} documents, {kb:.0f} KB")
+
+    landing = {
+        "generated_at": bundle["generated_at"],
+        "provenance": bundle["provenance"],
+        "document": preview(documents[0], args.preview_chars),
+    }
+    args.preview_out.write_text(json.dumps(landing, indent=1), encoding="utf-8")
+    print(f"wrote {args.preview_out} — {args.preview_out.stat().st_size / 1024:.0f} KB")
     return 0
 
 

@@ -1,195 +1,25 @@
 import { useEffect, useState } from "react";
 
-import Entities from "./Entities.jsx";
-import NoteView from "./NoteView.jsx";
-import Risk from "./Risk.jsx";
+import Dashboard from "./Dashboard.jsx";
+import Landing from "./Landing.jsx";
 
 /**
- * Read-only review of precomputed results, which is what the MVP serves.
- * Nothing is computed on request: `demo.json` is written by
- * scripts/export_demo_data.py after a batch run, and the footer states what
- * produced it because this system is meant to be auditable.
+ * Two pages, chosen by the URL fragment. The landing page is public; the
+ * dashboard sits at #/app and is linked from nowhere.
+ *
+ * A fragment is not a lock, and this is not pretending to be one — it keeps
+ * the review tool out of the way of a visitor while the data is synthetic.
+ * Real access control arrives with the API, when there is a real document
+ * behind it to protect.
  */
 export default function App() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [current, setCurrent] = useState(0);
-  const [selected, setSelected] = useState(null);
-  const [showPhi, setShowPhi] = useState(true);
-  const [tab, setTab] = useState("documents");
+  const [route, setRoute] = useState(() => window.location.hash);
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}demo.json`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`demo.json — ${response.status}`);
-        return response.json();
-      })
-      .then(setData)
-      .catch((cause) => setError(cause.message));
+    const onChange = () => setRoute(window.location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
   }, []);
 
-  if (error) {
-    return (
-      <div className="loading">
-        <h1>No results to show</h1>
-        <p>
-          {error}. Run <code>scripts/run_pipeline.py</code>, then{" "}
-          <code>scripts/export_demo_data.py</code>, to produce it.
-        </p>
-      </div>
-    );
-  }
-
-  if (!data) return <div className="loading">Loading results…</div>;
-
-  const doc = data.documents[current];
-  const provenance = data.provenance ?? {};
-
-  return (
-    <div className="app">
-      <nav className="nav">
-        <span className="wordmark">Sihha</span>
-
-        <div className="nav-items">
-          <button
-            type="button"
-            className={`nav-item ${tab === "documents" ? "active" : ""}`}
-            onClick={() => setTab("documents")}
-          >
-            Documents <span className="num">{data.documents.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`nav-item ${tab === "risk" ? "active" : ""}`}
-            onClick={() => setTab("risk")}
-          >
-            Readmission risk
-          </button>
-        </div>
-
-        <p className="provenance">
-          Synthetic documents · de-identified before extraction
-        </p>
-      </nav>
-
-      {tab === "risk" ? (
-        <Risk risk={data.risk} />
-      ) : (
-        <main className="workspace">
-          <aside className="doc-list">
-            <div className="doc-list-head">
-              <span className="caption">Documents</span>
-            </div>
-            {data.documents.map((item, index) => (
-              <button
-                type="button"
-                key={item.document_id}
-                className={`doc-item ${index === current ? "active" : ""}`}
-                onClick={() => {
-                  setCurrent(index);
-                  setSelected(null);
-                }}
-              >
-                <span className="doc-id">{item.document_id}</span>
-                <span className="doc-meta">
-                  <span className="num">{item.entities.length}</span> entities
-                  {item.review_items.length > 0 && (
-                    <span className="badge attention">
-                      {item.review_items.length} to review
-                    </span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </aside>
-
-          <section className="reading">
-            <div className="record-head">
-              <h1>{doc.document_id}</h1>
-              <div className="record-actions">
-                <span className="num">
-                  {doc.processing_seconds?.toFixed(1)}s end to end
-                </span>
-                <label className="toggle" htmlFor="show-phi">
-                  <input
-                    type="checkbox"
-                    id="show-phi"
-                    checked={showPhi}
-                    onChange={(event) => setShowPhi(event.target.checked)}
-                  />
-                  Show replaced identifiers
-                </label>
-              </div>
-            </div>
-
-            {doc.summary && (
-              <div className="card summary">
-                <h3>Summary</h3>
-                <p>{doc.summary}</p>
-              </div>
-            )}
-
-            <div className="card">
-              <div className="legend">
-                <span>
-                  <i className="dot medication" /> <span className="caption">Medication</span>
-                </span>
-                <span>
-                  <i className="dot condition" /> <span className="caption">Condition</span>
-                </span>
-                <span>
-                  <i className="dot lab_finding" /> <span className="caption">Lab finding</span>
-                </span>
-                {showPhi && (
-                  <span>
-                    <i className="dot redacted" />{" "}
-                    <span className="caption">Replaced identifier</span>
-                  </span>
-                )}
-              </div>
-
-              <div style={{ marginTop: "var(--space-5)" }}>
-                <NoteView
-                  doc={doc}
-                  showPhi={showPhi}
-                  selected={selected}
-                  onSelect={setSelected}
-                />
-              </div>
-            </div>
-          </section>
-
-          <aside className="rail">
-            <Entities doc={doc} selected={selected} onSelect={setSelected} />
-          </aside>
-        </main>
-      )}
-
-      <footer>
-        <div className="footer-inner">
-          <p>
-            The document view and the risk model read different corpora. The model
-            takes structured ICD-9 features; the pipeline emits ICD-10 from notes.
-            The crosswalk between them is not built yet, so neither view feeds the
-            other.
-          </p>
-          <div className="provenance-list">
-            <span>
-              <strong>model</strong> {provenance.model ?? "unknown"}
-            </span>
-            <span>
-              <strong>documents</strong> {provenance.corpus ?? "synthetic"}
-            </span>
-            <span>
-              <strong>risk data</strong> {provenance.risk_corpus ?? "UCI Diabetes 130"}
-            </span>
-            <span>
-              <strong>processed</strong>{" "}
-              {new Date(data.generated_at).toLocaleString()}
-            </span>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
+  return route.startsWith("#/app") ? <Dashboard /> : <Landing />;
 }

@@ -1,0 +1,301 @@
+import { useEffect, useState } from "react";
+
+import NoteView from "./NoteView.jsx";
+import WaitlistForm from "./WaitlistForm.jsx";
+
+/**
+ * The public page. Explains the product twice over — once in plain words and
+ * once in the terms a technical buyer will check you on — and shows a real
+ * document going through the pipeline.
+ *
+ * Everything on this page is either synthetic or a measured number. No
+ * customer logos, no claims about compliance, no invented figures.
+ */
+
+const STAGES = [
+  {
+    plain:
+      "Names, dates, addresses and fifteen other kinds of identifier come out of the note before anything else reads it.",
+    technical:
+      "18 HIPAA Safe Harbor categories · Presidio NER plus pattern and structural recognisers · realistic surrogates, one date shift per document",
+    title: "Remove the identifiers",
+  },
+  {
+    plain:
+      "A medical language model reads the note and pulls out the medications, the diagnoses and the lab findings — quoting the exact words it took each one from.",
+    technical:
+      "MedGemma 1.5 4B (Q8), self-hosted · JSON-schema constrained decoding · every entity carries the span it came from",
+    title: "Read the note",
+  },
+  {
+    plain:
+      "Each one gets a standard code, so it can be counted, compared between patients, and joined to the rest of your data.",
+    technical:
+      "RxNorm ingredients and ICD-10-CM categories · candidates retrieved from a local index, then selected by the model — never generated from memory",
+    title: "Assign codes",
+  },
+  {
+    plain:
+      "A separate, conventional model estimates the chance of readmission within 30 days, and shows which facts pushed the number up or down.",
+    technical:
+      "Gradient boosting over coded features · SHAP attributions, additive in log-odds and asserted by test · AUROC 0.671, split by patient",
+    title: "Score the risk",
+  },
+];
+
+const NUMBERS = [
+  ["De-identification recall", "1.000", "200 synthetic notes, all 18 categories"],
+  ["Medication extraction, F1", "0.93", "20 synthetic notes"],
+  ["Condition extraction, F1", "0.70", "20 synthetic notes — below target"],
+  ["Readmission AUROC", "0.671", "19,821 held-out admissions"],
+];
+
+export default function Landing() {
+  const [preview, setPreview] = useState(null);
+  const [showPhi, setShowPhi] = useState(true);
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}preview.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then(setPreview)
+      .catch(() => setPreview(null));
+  }, []);
+
+  const doc = preview?.document;
+
+  return (
+    <div className="app landing">
+      <nav className="nav">
+        <span className="wordmark">Sihha</span>
+        <div className="nav-items">
+          <a className="nav-item" href="#how">
+            How it works
+          </a>
+          <a className="nav-item" href="#demo">
+            See it run
+          </a>
+          <a className="nav-item" href="#evidence">
+            Evidence
+          </a>
+        </div>
+        <a className="button-primary nav-cta" href="#register">
+          Register interest
+        </a>
+      </nav>
+
+      <header className="hero">
+        <p className="caption">Academic project · not for clinical use</p>
+        <h1>Clinical notes, turned into data you can compute on.</h1>
+        <p className="hero-lede">
+          The most useful facts in a hospital — what a patient was taking, what
+          was ruled out, what actually happened on the ward — are written in
+          paragraphs, where no risk model or dashboard can reach them. Sihha
+          reads a discharge summary and returns a coded, structured record, plus
+          a readmission risk score that shows its working.
+        </p>
+        <p className="hero-technical">
+          De-identification → entity extraction with source spans → RxNorm and
+          ICD-10 assignment → explainable risk scoring. Self-hosted model; no
+          clinical text is sent to a third-party inference API.
+        </p>
+        <div className="hero-actions">
+          <a className="button-primary" href="#register">
+            Register interest
+          </a>
+          <a className="button-secondary" href="#demo">
+            See it run first
+          </a>
+        </div>
+      </header>
+
+      <section id="how" className="section">
+        <div className="section-head">
+          <h2>How it works</h2>
+          <p>
+            Four stages, in this order. The order is the point: nothing reads the
+            text until the identifiers are gone.
+          </p>
+        </div>
+
+        <ol className="stages">
+          {STAGES.map((stage, index) => (
+            <li key={stage.title} className="stage">
+              <span className="caption stage-number">Stage {index + 1}</span>
+              <h3>{stage.title}</h3>
+              <p className="plain">{stage.plain}</p>
+              <p className="technical">{stage.technical}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="demo" className="section">
+        <div className="section-head">
+          <h2>See it run</h2>
+          <p>
+            A real synthetic discharge summary, processed by the pipeline. Not a
+            mock-up: the underlines sit at the character offsets the model
+            quoted, which is how every extraction can be checked against its
+            source.
+          </p>
+        </div>
+
+        {doc ? (
+          <div className="demo">
+            <div className="demo-note card">
+              <div className="demo-head">
+                <div className="legend">
+                  <span>
+                    <i className="dot medication" />{" "}
+                    <span className="caption">Medication</span>
+                  </span>
+                  <span>
+                    <i className="dot condition" />{" "}
+                    <span className="caption">Condition</span>
+                  </span>
+                  <span>
+                    <i className="dot lab_finding" />{" "}
+                    <span className="caption">Lab finding</span>
+                  </span>
+                  {showPhi && (
+                    <span>
+                      <i className="dot redacted" />{" "}
+                      <span className="caption">Replaced identifier</span>
+                    </span>
+                  )}
+                </div>
+
+                <label className="toggle" htmlFor="demo-phi">
+                  <input
+                    type="checkbox"
+                    id="demo-phi"
+                    checked={showPhi}
+                    onChange={(event) => setShowPhi(event.target.checked)}
+                  />
+                  Show what was replaced
+                </label>
+              </div>
+
+              <NoteView
+                doc={doc}
+                showPhi={showPhi}
+                selected={selected}
+                onSelect={setSelected}
+              />
+
+              <p className="demo-caption">
+                Every name, date and address in this note was replaced with a
+                plausible stand-in — the patient is 59 in both versions, because
+                age under 90 identifies nobody and predicts readmission.
+                Processed in{" "}
+                <span className="num">{doc.processing_seconds?.toFixed(1)}s</span>.
+              </p>
+            </div>
+
+            <aside className="demo-record card compact">
+              <h3>What came out</h3>
+              <ul className="demo-entities">
+                {doc.entities.map((entity, index) => (
+                  <li key={index}>
+                    <span className={`dot ${entity.entity_type}`} />
+                    <span className="name">
+                      {entity.normalized_name || entity.span.text}
+                    </span>
+                    <span className="code mono">
+                      {entity.concept_code
+                        ? `${entity.vocabulary_id} ${entity.concept_code}`
+                        : "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="demo-caption">
+                Structured, coded, and traceable to the words it came from.
+              </p>
+            </aside>
+          </div>
+        ) : (
+          <p className="hint">The example is still loading.</p>
+        )}
+      </section>
+
+      <section id="evidence" className="section">
+        <div className="section-head">
+          <h2>What it can and cannot do yet</h2>
+          <p>
+            Healthcare AI has earned its scepticism, so here are the measurements
+            including the ones that fail.
+          </p>
+        </div>
+
+        <div className="numbers">
+          {NUMBERS.map(([label, value, note]) => (
+            <div className="number" key={label}>
+              <span className="value num">{value}</span>
+              <span className="label">{label}</span>
+              <span className="note">{note}</span>
+            </div>
+          ))}
+        </div>
+
+        <ul className="caveats">
+          <li>
+            <strong>These scores are self-graded.</strong> They are measured on
+            synthetic notes written by a generator built alongside the pipeline.
+            The real test is human-annotated data — n2c2 and i2b2 — which is
+            pending access.
+          </li>
+          <li>
+            <strong>Condition extraction is not good enough yet.</strong> It finds
+            about seven diagnoses per note where there are ten. It is not
+            inventing things; it stops early, and past medical history is where it
+            stops.
+          </li>
+          <li>
+            <strong>No real patient data has touched this</strong>, and nothing
+            here claims HIPAA compliance. Those come with a design partner and a
+            signed agreement, not before.
+          </li>
+        </ul>
+      </section>
+
+      <section id="register" className="section register">
+        <div className="section-head">
+          <h2>Register interest</h2>
+          <p>
+            If you work in clinical analytics, care management or health
+            information management, I would like twenty minutes to hear how
+            discharge documentation and readmission flags actually work where you
+            are — and where they hurt. There is nothing to buy.
+          </p>
+        </div>
+        <WaitlistForm />
+      </section>
+
+      <footer>
+        <div className="footer-inner">
+          <p>
+            Sihha is an academic project, built and evaluated on research-licensed
+            and synthetic data. The model runs on hardware under my control,
+            because the agreements governing clinical text do not permit sending
+            it to someone else's API.
+          </p>
+          {preview?.provenance && (
+            <div className="provenance-list">
+              <span>
+                <strong>model</strong> {preview.provenance.model}
+              </span>
+              <span>
+                <strong>example</strong> synthetic discharge summary
+              </span>
+              <span>
+                <strong>risk data</strong> {preview.provenance.risk_corpus}
+              </span>
+            </div>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+}
