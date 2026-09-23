@@ -248,7 +248,7 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 
 ## 10. Milestones (Indicative)
 
-1. **Done:** De-identification pipeline — 0.994 span recall on synthetic, 17/18 categories at 1.000, realistic surrogates with per-document date shifting. Remaining: a geographic-recall gazetteer (currently 0.966) and validation against n2c2 gold PHI
+1. **Done:** De-identification pipeline — 1.000 span recall on synthetic across all 18 categories, category recall 0.975, realistic surrogates with per-document date shifting. Remaining: validation against n2c2 gold PHI, which is the only number that counts
 2. **Built; first local run done; Cloud Run deployment written, not yet run:** Model runtime — structured-output client, self-hosted-endpoint enforcement
 3. **Built, awaiting a model endpoint:** SLM extraction stage (medications, diagnoses, lab findings) with source-span resolution and assertion status
 4. **Built, awaiting a model endpoint:** Retrieve-then-select code assignment, review queue for failures

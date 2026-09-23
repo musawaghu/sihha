@@ -339,6 +339,44 @@ def test_dosed_drug_name_is_not_read_as_a_person():
     assert "Nadia" not in redacted.text  # a real name still goes
 
 
+def test_a_place_is_redacted_even_when_the_recogniser_has_never_seen_it(deidentifier):
+    """NER knows the cities it was trained on. "Revere" reads as a surname.
+
+    Every geographic miss on the synthetic corpus was that one word, 34 times.
+    A gazetteer would fix exactly the cities on the gazetteer, so the rule is
+    structural instead: the preposition is evidence about whatever follows it,
+    which is why an invented town is caught too.
+    """
+    text = (
+        "The patient presented to the emergency department in Revere.\n"
+        "She was later transferred to Marrowfield Cottage Hospital.\n"
+    )
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+
+    assert "Revere" not in redacted.text
+    assert "Marrowfield" not in redacted.text
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "The patient was admitted in January and improved.",
+        "The patient was seen in Room 4 overnight.",
+        "Telemetry was reviewed in the ICU before discharge.",
+        "Results were reviewed by Dr. Rosa Novotny.",
+        "Improvement was noted in Trendelenburg positioning.",
+    ],
+)
+def test_a_preposition_alone_does_not_invent_a_place(phrase):
+    """"in" introduces months, wards and titles as readily as it does towns.
+
+    Asserted against the rule itself rather than the finished text: other
+    stages legitimately redact some of these (a bare month is a date under
+    Safe Harbor), and this test is about what the preposition rule claims.
+    """
+    assert Deidentifier._place_context_spans(phrase) == []
+
+
 def test_a_field_label_decides_the_category_over_a_pattern_guess(deidentifier):
     """"MRN: 6088743" was redacted as a date -- seven digits also read as one.
 

@@ -173,6 +173,44 @@ _TITLE_NAME = re.compile(
 )
 _TITLE_NAME_SCORE = 0.8
 
+# Places following a preposition that introduces one -- "in Revere",
+# "transferred to Lakeshore General".
+#
+# Same argument as the two rules above, and the same reason a gazetteer is the
+# wrong instrument: NER tags the place names it was trained on and misses the
+# rest, and "Revere" reads as a surname. A list of cities only moves the
+# boundary to the edge of the list, while the preposition is evidence about
+# whatever follows it, listed or not.
+#
+# `[A-Z][a-z]` requires a capitalised word with a lower-case second letter, so
+# ward acronyms (ICU, ED, PACU) are left alone.
+_PLACE_CONTEXT = re.compile(
+    # A setting word, then a preposition, then the place. The preposition
+    # alone is not enough: "in Trendelenburg positioning" would become a town.
+    r"\b(?:department|hospital|clinic|facility|center|centre|campus|residence"
+    r"|resident|resides?|lives?|transferred|discharged|admitted|presented"
+    r"|returned|referred|born)\b[^.\n]{0,40}?"
+    r"\b(?:in|to|from|of|near)\s+"
+    r"((?:[A-Z][a-z][A-Za-z'\-]*)(?:\s+[A-Z][a-z][A-Za-z'\-]*){0,3})"
+)
+_PLACE_CONTEXT_SCORE = 0.7
+
+# Capitalised words that follow those prepositions without naming a place: a
+# month ("in January"), a care setting ("in Room 4", "discharged to Hospice"),
+# or a title that a name follows ("presented to Dr. Rosa Novotny", where the
+# title rule already owns the name).
+_NOT_A_PLACE = frozenset(
+    {
+        "january", "february", "march", "april", "may", "june", "july",
+        "august", "september", "october", "november", "december",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+        "sunday", "room", "bed", "unit", "clinic", "ward", "theatre",
+        "surgery", "recovery", "hospice", "rehab", "telemetry", "isolation",
+        "dr", "doctor", "prof", "professor", "mr", "mrs", "ms", "miss",
+        "nurse", "sister",
+    }
+)
+
 # Date formats the redactor can parse and therefore shift. A shifted date is
 # written back in the format it arrived in. Anything unparsed gets a random
 # fake date instead, which is still safe -- only the interval is lost.
@@ -277,6 +315,7 @@ class Deidentifier:
         # redacted as a date, because seven digits also read as one.
         candidates = self._labelled_field_spans(text)
         candidates.extend(self._title_name_spans(text))
+        candidates.extend(self._place_context_spans(text))
         candidates.extend(self._to_phi_spans(text, results))
         return self._resolve_overlaps(candidates)
 
@@ -438,6 +477,23 @@ class Deidentifier:
             )
             for match in _TITLE_NAME.finditer(text)
         ]
+
+    @staticmethod
+    def _place_context_spans(text: str) -> list[PHISpan]:
+        """Places introduced by a preposition, whatever NER makes of them."""
+        spans = []
+        for match in _PLACE_CONTEXT.finditer(text):
+            value = match.group(1)
+            if value.split()[0].lower() in _NOT_A_PLACE:
+                continue
+            spans.append(
+                PHISpan(
+                    span=Span(start=match.start(1), end=match.end(1), text=value),
+                    category=PHICategory.GEOGRAPHIC,
+                    confidence=_PLACE_CONTEXT_SCORE,
+                )
+            )
+        return spans
 
     @staticmethod
     def _field_value_bounds(

@@ -158,7 +158,7 @@ de-identification clears the ≥0.99 gate.
 
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
-| De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | 0.994 synthetic; 17/18 categories at 1.000 |
+| De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | **PASS** — 1.000 span recall on synthetic, all 18 categories; over-redactions 1.5% of predictions |
 | Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 20 synthetic notes: medications **0.961 PASS**, conditions **0.702 FAIL**. Condition recall (0.545) is the open problem |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | **PASS** — 0.671 on held-out *patients* (UCI Diabetes 130). PR-AUC 0.232 against an 11.4% positive rate |
@@ -194,9 +194,15 @@ not cover, plus **structural cues** — values following a known field label
 (`Patient Name:`) or a clinical title (`Dr. `) are PHI whether or not a model
 recognises the value.
 
-**Open gap:** geographic recall is 0.966. spaCy's `en_core_web_lg` misses some
-city names in narrative prose. The fix is a real place-name gazetteer, not the
-synthetic corpus's own city list — see the note on circularity below.
+**Closed, but read the caveat.** Geographic recall was 0.966: spaCy reads
+"Revere" as a surname, and that one word was every miss. A gazetteer was the
+obvious fix and the wrong one — the synthetic corpus's own city list would
+have graded itself, and a real gazetteer still fails on the city that is not
+on it. The rule is structural instead: a setting word, a preposition, then a
+capitalised name (`department in Revere`, `transferred to Marrowfield`), so an
+unseen town is caught too. Recall is now 1.000 across all 18 categories with
+over-redactions unchanged. The corpus exercises one phrasing, so treat that
+1.000 as the floor of what n2c2 will say, not a preview of it.
 
 ### On trusting these numbers
 

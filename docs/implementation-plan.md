@@ -10,7 +10,7 @@ a lawyer's review of those licences.
 
 | | State |
 |---|---|
-| De-identification | **Working** — 0.994 span recall on synthetic, 17/18 categories at 1.000, 74 ms/doc. Realistic surrogates with per-document date shifting (step 2 done) |
+| De-identification | **Gate met** — 1.000 span recall on synthetic, all 18 categories, 72 ms/doc. Category recall 0.975. Over-redactions 1.5% of predictions, down from 4.4%. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
 | Steps 1, 3, 4, 5 | **Built and scored against the real model** on 20 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
 | Extraction quality | **Medications pass:** F1 **0.961** (P 1.000, R 0.925), assertion 1.000, code accuracy 0.990, retriever recall@5 1.000. **Conditions fail:** F1 **0.702** (P 0.986, R 0.545), assertion 0.736, code 0.785. Zero extraction failures; median 17.0 s/note, p95 20.4 s |
@@ -276,9 +276,9 @@ MIMIC-IV is deferred (see Decisions).
 
 ## Standing constraints
 
-- **No SLM de-identification pass** before measuring against n2c2 2014. Current 0.994 is
-  self-graded — the generator and the recognizers share an author. The known gap is
-  geographic recall (0.966) and wants a gazetteer, not a model.
+- **No SLM de-identification pass** before measuring against n2c2 2014. Span recall is
+  now 1.000 on synthetic, and it is self-graded — the generator and the recognizers share
+  an author, and the corpus exercises one phrasing per identifier type.
 - **No fine-tuning** before step 5 measures zero-shot F1. MedGemma's instruction tuning
   targets clinical QA, not structured extraction, so assume nothing either way until measured.
 - **Public demos serve synthetic data only.** n2c2 access is per user under a signed DUA, and
