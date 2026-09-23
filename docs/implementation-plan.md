@@ -105,11 +105,43 @@ endpoint is never public and the client's endpoint gate still passes.
 
 `deploy/medgemma/deploy.sh` stays as written, for when the Cloud Run quota lands.
 
-## Also next
+## Next session
 
-**Demand check:** draft the LinkedIn post and waitlist around a real before/after example
-from a synthetic note. Open question: is the audience hospital buyers, investors, or
-general visibility?
+**1. The 200-note extraction eval.** The corpus holds 200 and every published figure so far
+comes from 20, where a single truncated note moves medication F1 by about four points. The
+landing page quotes 0.93 and 0.70; those numbers are now public and deserve a real sample.
+About 90 minutes of VM time, ~$1.10, from the measured 17.0 s median plus the slow tail.
+
+Run it **on the VM**, not through the SSH tunnel, so it survives a closed laptop:
+
+```bash
+gcloud compute instances start sihha-medgemma-vm --zone us-central1-a
+gcloud compute scp --recurse src eval data/synthetic/corpus.jsonl data/vocab/codes.sqlite \
+    sihha-medgemma-vm:~/sihha --zone us-central1-a
+# Pin the versions this repo was measured with -- a different Presidio changes
+# de-identification, and the run stops being comparable to everything above.
+#   presidio 2.2.364 · spacy 3.7.5 · en_core_web_lg 3.7.1
+# Ubuntu 22.04 ships Python 3.10 and this project needs >=3.11; check first.
+gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
+    'cd ~/sihha && nohup sh -c "python eval/extraction_eval.py --limit 200 > report.txt 2>&1;
+     sudo shutdown -h now" &'
+```
+
+Chaining `shutdown` onto the end is what makes it safe to walk away: the instance stops
+itself when the eval finishes, so billing ends whether it took 80 minutes or 130.
+`--max-run-duration=3h` stays as the second net. The boot disk survives, so start the
+instance the next day, copy `report.txt` off, and stop it again.
+
+**2. Confirm the Formspree form.** A new form holds its first submission until the owner
+confirms by email. Until that is done, every sign-up silently goes nowhere.
+
+**3. Demand check.** The post is drafted and the landing page is live at
+`sihha-sooty.vercel.app`. A custom domain (~$12/yr) is worth buying before posting — a
+random Vercel subdomain is noticed by exactly the audience being courted. Free-tier
+Formspree caps at 50 submissions a month.
+
+**4. Condition recall**, the one gate still failing at 0.70 against 0.85. Do not tune it
+further against synthetic data; the next honest signal is i2b2 2010.
 
 ## Order of work
 
