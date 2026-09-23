@@ -339,6 +339,47 @@ def test_dosed_drug_name_is_not_read_as_a_person():
     assert "Nadia" not in redacted.text  # a real name still goes
 
 
+def test_lower_case_diagnoses_are_not_treated_as_places(deidentifier):
+    """Presidio reads "sepsis" and "atrial fibrillation" as LOCATION.
+
+    Case is what separates them from a real place: a clinical note
+    capitalises Quincy and does not capitalise a diagnosis. A vocabulary
+    lookup cannot do this job — "acute kidney injury" appears in no ICD-10
+    description.
+    """
+    text = (
+        "PAST MEDICAL HISTORY\n"
+        "- sepsis\n"
+        "- atrial fibrillation\n"
+        "- acute kidney injury\n\n"
+        "The patient was seen in Quincy before admission.\n"
+    )
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+
+    for diagnosis in ("sepsis", "atrial fibrillation", "acute kidney injury"):
+        assert diagnosis in redacted.text
+    assert "Quincy" not in redacted.text  # a capitalised place still goes
+
+
+def test_a_phi_span_never_crosses_a_paragraph_break(deidentifier):
+    """NER read "atrial fibrillation\\n\\nHOSPITAL COURSE" as one organisation.
+
+    The surrogate then replaced both, so a diagnosis and the heading of the
+    next section vanished together into "St. Aldwyn's Hospital COURSE".
+    """
+    text = (
+        "Patient Name: Nadia Thornbury\n\n"
+        "PAST MEDICAL HISTORY\n"
+        "- atrial fibrillation\n\n"
+        "HOSPITAL COURSE\n"
+        "The patient improved.\n"
+    )
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+
+    assert "HOSPITAL COURSE" in redacted.text
+    assert all("\n\n" not in phi.span.text for phi in deidentifier.detect(text))
+
+
 def test_drug_name_without_a_dose_stays_redacted():
     """A patient really can be called Heather.
 

@@ -306,6 +306,15 @@ class Deidentifier:
             if _is_clinical_content(text[start:end]) or self._is_dosed_drug(text, start, end):
                 continue
 
+            if category is PHICategory.GEOGRAPHIC and _is_lower_case_prose(text[start:end]):
+                # Presidio reads diagnoses as places: "sepsis", "atrial
+                # fibrillation" and "cellulitis" all arrive as LOCATION. A
+                # place in a clinical note is capitalised -- Quincy, Revere --
+                # while prose is not, so case separates them where a
+                # vocabulary lookup cannot (clinical synonyms like "acute
+                # kidney injury" are in no code description).
+                continue
+
             if category is PHICategory.PHONE and self._looks_like_fax(text, start):
                 category = PHICategory.FAX
 
@@ -344,6 +353,14 @@ class Deidentifier:
         dropped only when its partner is absent from the span, so grouped
         formats like "(617) 555-0143" survive intact.
         """
+        # No identifier spans a paragraph break. NER sometimes reads the last
+        # words of one section and the heading of the next as a single
+        # organisation -- "atrial fibrillation\n\nHOSPITAL COURSE" became
+        # "St. Aldwyn's Hospital COURSE", taking a diagnosis with it.
+        paragraph = text.find("\n\n", start, end)
+        if paragraph != -1:
+            end = paragraph
+
         changed = True
         while changed and start < end:
             changed = False
@@ -661,6 +678,14 @@ def _is_clinical_content(value: str) -> bool:
         return True
     age = _AGE.fullmatch(value)
     return age is not None and int(age.group(1)) <= 89
+
+
+def _is_lower_case_prose(value: str) -> bool:
+    """Whether the span carries letters and none of them are capitalised.
+
+    A ZIP code has no letters to judge, so it is never prose by this test.
+    """
+    return any(ch.isalpha() for ch in value) and value == value.lower()
 
 
 def _words(value: str) -> set[str]:
