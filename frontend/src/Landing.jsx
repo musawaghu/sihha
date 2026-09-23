@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import Cohort from "./Cohort.jsx";
 import NoteView from "./NoteView.jsx";
 import WaitlistForm from "./WaitlistForm.jsx";
 
@@ -52,6 +53,7 @@ const NUMBERS = [
 
 export default function Landing() {
   const [preview, setPreview] = useState(null);
+  const [risk, setRisk] = useState(null);
   const [showPhi, setShowPhi] = useState(true);
   const [selected, setSelected] = useState(null);
 
@@ -60,6 +62,15 @@ export default function Landing() {
       .then((response) => (response.ok ? response.json() : null))
       .then(setPreview)
       .catch(() => setPreview(null));
+  }, []);
+
+  useEffect(() => {
+    // The cohort is model output, not note output, so it travels separately
+    // from the document preview.
+    fetch(`${import.meta.env.BASE_URL}cohort.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then(setRisk)
+      .catch(() => setRisk(null));
   }, []);
 
   const doc = preview?.document;
@@ -74,6 +85,9 @@ export default function Landing() {
           </a>
           <a className="nav-item" href="#demo">
             See it run
+          </a>
+          <a className="nav-item" href="#cohort">
+            Risk cohort
           </a>
           <a className="nav-item" href="#evidence">
             Evidence
@@ -217,6 +231,33 @@ export default function Landing() {
           </div>
         ) : (
           <p className="hint">The example is still loading.</p>
+        )}
+      </section>
+
+      <section id="cohort" className="section">
+        <div className="section-head">
+          <h2>The discharge cohort</h2>
+          <p>
+            Admissions ranked by the risk of coming back within 30 days, each
+            score opening into the facts that produced it. Select a row.
+          </p>
+        </div>
+
+        {risk ? (
+          <>
+            <Cohort cohort={risk.cohort} />
+            <p className="demo-caption">
+              Real admissions, really scored — held out from training, from{" "}
+              {risk.source}. They read as structured records rather than
+              clinical one-liners because the risk model consumes coded
+              features, while the pipeline produces ICD-10 from notes. Joining
+              the two needs a code crosswalk that is not built yet, and inventing
+              it for a screenshot would make every other number on this page
+              worth less.
+            </p>
+          </>
+        ) : (
+          <p className="hint">The cohort is still loading.</p>
         )}
       </section>
 

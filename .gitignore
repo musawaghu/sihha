@@ -66,3 +66,5 @@ Thumbs.db
 # the same rule applies as data/: it is not committed, so nobody can mistake
 # a checked-in note for a real one.
 frontend/public/demo.json
+
+.vercel

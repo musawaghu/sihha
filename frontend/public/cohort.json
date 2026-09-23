@@ -1,0 +1,434 @@
+{
+ "generated_at": "2026-09-23T04:50:54+00:00",
+ "source": "UCI Diabetes 130-US Hospitals (CC BY 4.0), held-out patients",
+ "auroc": 0.671,
+ "pr_auc": 0.232,
+ "positive_rate": 0.111,
+ "encounters_scored": 19821,
+ "drivers": [
+  {
+   "feature": "Prior inpatient admissions",
+   "mean_abs_shap": 0.2965
+  },
+  {
+   "feature": "Discharge disposition",
+   "mean_abs_shap": 0.2667
+  },
+  {
+   "feature": "Primary diagnosis group",
+   "mean_abs_shap": 0.09
+  },
+  {
+   "feature": "Number of diagnoses",
+   "mean_abs_shap": 0.0585
+  },
+  {
+   "feature": "Admitting specialty",
+   "mean_abs_shap": 0.0577
+  },
+  {
+   "feature": "On diabetes medication",
+   "mean_abs_shap": 0.0475
+  },
+  {
+   "feature": "Medications given",
+   "mean_abs_shap": 0.0374
+  },
+  {
+   "feature": "Age band",
+   "mean_abs_shap": 0.0369
+  }
+ ],
+ "cohort": [
+  {
+   "label": "Admission 01",
+   "summary": {
+    "diagnosis": "Other",
+    "age": "80\u201390",
+    "days": 2,
+    "prior_admissions": 9,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.6411,
+   "readmitted": true,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "9",
+     "contribution": 1.9668
+    },
+    {
+     "feature": "Third diagnosis group",
+     "value": "neoplasms",
+     "contribution": 0.3586
+    },
+    {
+     "feature": "Secondary diagnosis group",
+     "value": "neoplasms",
+     "contribution": 0.3574
+    },
+    {
+     "feature": "Admitting specialty",
+     "value": "Oncology",
+     "contribution": 0.0797
+    },
+    {
+     "feature": "Primary diagnosis group",
+     "value": "other",
+     "contribution": 0.0559
+    }
+   ]
+  },
+  {
+   "label": "Admission 02",
+   "summary": {
+    "diagnosis": "Circulatory",
+    "age": "90\u2013100",
+    "days": 3,
+    "prior_admissions": 2,
+    "disposition": "Not mapped"
+   },
+   "probability": 0.1861,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "2",
+     "contribution": 0.6455
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Not mapped",
+     "contribution": 0.0902
+    },
+    {
+     "feature": "On diabetes medication",
+     "value": "No",
+     "contribution": -0.0725
+    },
+    {
+     "feature": "Primary diagnosis group",
+     "value": "circulatory",
+     "contribution": 0.0459
+    },
+    {
+     "feature": "Insulin",
+     "value": "No",
+     "contribution": -0.0368
+    }
+   ]
+  },
+  {
+   "label": "Admission 03",
+   "summary": {
+    "diagnosis": "Other",
+    "age": "70\u201380",
+    "days": 3,
+    "prior_admissions": 1,
+    "disposition": "Transferred to a skilled nursing facility"
+   },
+   "probability": 0.1417,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Discharge disposition",
+     "value": "Transferred to a skilled nursing facility",
+     "contribution": 0.188
+    },
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "1",
+     "contribution": 0.1322
+    },
+    {
+     "feature": "Medications given",
+     "value": "10",
+     "contribution": -0.0465
+    },
+    {
+     "feature": "Number of diagnoses",
+     "value": "9",
+     "contribution": 0.0259
+    },
+    {
+     "feature": "Metformin",
+     "value": "No",
+     "contribution": 0.0238
+    }
+   ]
+  },
+  {
+   "label": "Admission 04",
+   "summary": {
+    "diagnosis": "Respiratory",
+    "age": "70\u201380",
+    "days": 4,
+    "prior_admissions": 0,
+    "disposition": "Transferred to a skilled nursing facility"
+   },
+   "probability": 0.12,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Discharge disposition",
+     "value": "Transferred to a skilled nursing facility",
+     "contribution": 0.373
+    },
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.1639
+    },
+    {
+     "feature": "Primary diagnosis group",
+     "value": "respiratory",
+     "contribution": -0.0674
+    },
+    {
+     "feature": "Metformin",
+     "value": "Steady",
+     "contribution": -0.0558
+    },
+    {
+     "feature": "Age band",
+     "value": "[70-80)",
+     "contribution": 0.036
+    }
+   ]
+  },
+  {
+   "label": "Admission 05",
+   "summary": {
+    "diagnosis": "Injury",
+    "age": "80\u201390",
+    "days": 2,
+    "prior_admissions": 0,
+    "disposition": "Transferred to an intermediate care facility"
+   },
+   "probability": 0.1043,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Discharge disposition",
+     "value": "Transferred to an intermediate care facility",
+     "contribution": 0.2052
+    },
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.201
+    },
+    {
+     "feature": "On diabetes medication",
+     "value": "No",
+     "contribution": -0.0959
+    },
+    {
+     "feature": "Number of diagnoses",
+     "value": "9",
+     "contribution": 0.0799
+    },
+    {
+     "feature": "Primary diagnosis group",
+     "value": "injury",
+     "contribution": -0.0307
+    }
+   ]
+  },
+  {
+   "label": "Admission 06",
+   "summary": {
+    "diagnosis": "Respiratory",
+    "age": "40\u201350",
+    "days": 6,
+    "prior_admissions": 1,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.0901,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "1",
+     "contribution": 0.1989
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Discharged home",
+     "contribution": -0.1637
+    },
+    {
+     "feature": "Metformin",
+     "value": "Steady",
+     "contribution": -0.1098
+    },
+    {
+     "feature": "Primary diagnosis group",
+     "value": "respiratory",
+     "contribution": -0.0746
+    },
+    {
+     "feature": "Days in hospital",
+     "value": "6",
+     "contribution": 0.0542
+    }
+   ]
+  },
+  {
+   "label": "Admission 07",
+   "summary": {
+    "diagnosis": "Circulatory",
+    "age": "20\u201330",
+    "days": 8,
+    "prior_admissions": 0,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.0781,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.2251
+    },
+    {
+     "feature": "Admitting specialty",
+     "value": "Surgery-Cardiovascular/Thoracic",
+     "contribution": -0.147
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Discharged home",
+     "contribution": -0.1324
+    },
+    {
+     "feature": "Number of diagnoses",
+     "value": "9",
+     "contribution": 0.0907
+    },
+    {
+     "feature": "Days in hospital",
+     "value": "8",
+     "contribution": 0.0869
+    }
+   ]
+  },
+  {
+   "label": "Admission 08",
+   "summary": {
+    "diagnosis": "Circulatory",
+    "age": "60\u201370",
+    "days": 8,
+    "prior_admissions": 0,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.0668,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.218
+    },
+    {
+     "feature": "Admitting specialty",
+     "value": "Surgery-Cardiovascular/Thoracic",
+     "contribution": -0.2012
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Discharged home",
+     "contribution": -0.1542
+    },
+    {
+     "feature": "Days in hospital",
+     "value": "8",
+     "contribution": 0.1063
+    },
+    {
+     "feature": "On diabetes medication",
+     "value": "Yes",
+     "contribution": 0.0361
+    }
+   ]
+  },
+  {
+   "label": "Admission 09",
+   "summary": {
+    "diagnosis": "Other",
+    "age": "70\u201380",
+    "days": 2,
+    "prior_admissions": 0,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.0544,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.2885
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Discharged home",
+     "contribution": -0.1985
+    },
+    {
+     "feature": "Number of diagnoses",
+     "value": "9",
+     "contribution": 0.1008
+    },
+    {
+     "feature": "Admitting specialty",
+     "value": "Emergency/Trauma",
+     "contribution": -0.0887
+    },
+    {
+     "feature": "Admission type",
+     "value": "3",
+     "contribution": -0.065
+    }
+   ]
+  },
+  {
+   "label": "Admission 10",
+   "summary": {
+    "diagnosis": "Diabetes",
+    "age": "10\u201320",
+    "days": 2,
+    "prior_admissions": 0,
+    "disposition": "Discharged home"
+   },
+   "probability": 0.015,
+   "readmitted": false,
+   "contributions": [
+    {
+     "feature": "Admitting specialty",
+     "value": "Pediatrics-Endocrinology",
+     "contribution": -0.9541
+    },
+    {
+     "feature": "Prior inpatient admissions",
+     "value": "0",
+     "contribution": -0.2986
+    },
+    {
+     "feature": "Discharge disposition",
+     "value": "Discharged home",
+     "contribution": -0.2053
+    },
+    {
+     "feature": "Number of diagnoses",
+     "value": "1",
+     "contribution": -0.1852
+    },
+    {
+     "feature": "Medications given",
+     "value": "4",
+     "contribution": -0.1154
+    }
+   ]
+  }
+ ]
+}

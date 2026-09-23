@@ -101,14 +101,14 @@ def risk_section(data_path: Path, seed: int, examples: int) -> dict:
     scores = evaluate(model, test_set)
     predicted = model.predict(test_set)
 
-    # A spread of encounters rather than the first few: the dashboard should
-    # open showing what a high risk and a low risk actually look like.
+    # A cohort spread across the whole range of scores, shown highest first --
+    # a triage list is only honest if the quiet admissions are in it too.
+    # Evenly spaced percentiles rather than the top N, which would imply the
+    # model finds a ward full of high-risk patients.
     order = predicted.argsort()
-    positions = [
-        int(order[-1]),
-        int(order[len(order) // 2]),
-        int(order[0]),
-    ][:examples]
+    last = len(order) - 1
+    positions = [int(order[round(i * last / (examples - 1))]) for i in range(examples)]
+    positions.sort(key=lambda p: -predicted[p])
 
     return {
         "source": "UCI Diabetes 130-US Hospitals (CC BY 4.0), held-out patients",
@@ -120,8 +120,24 @@ def risk_section(data_path: Path, seed: int, examples: int) -> dict:
             {"feature": _READABLE.get(name, name), "mean_abs_shap": round(float(value), 4)}
             for name, value in attributions(model, test_set, seed=seed).head(8).items()
         ],
-        "examples": [
+        "cohort": [
             {
+                "label": f"Admission {index + 1:02d}",
+                # The columns a triage row is scanned by, straight from the
+                # encounter: no invented patient names, no invented identifiers.
+                "summary": {
+                    "diagnosis": str(test_set.features["diag_1_group"].iloc[position]).title(),
+                    # The corpus writes age bands as "[60-70)".
+                    "age": str(test_set.features["age"].iloc[position])
+                    .strip("[)")
+                    .replace("-", "–"),
+                    "days": int(test_set.features["time_in_hospital"].iloc[position]),
+                    "prior_admissions": int(test_set.features["number_inpatient"].iloc[position]),
+                    "disposition": readable(
+                        "discharge_disposition_id",
+                        test_set.features["discharge_disposition_id"].iloc[position],
+                    ),
+                },
                 "probability": round(float(predicted[position]), 4),
                 "readmitted": bool(test_set.labels.iloc[position]),
                 "contributions": [
@@ -131,11 +147,11 @@ def risk_section(data_path: Path, seed: int, examples: int) -> dict:
                         "contribution": round(float(row.contribution), 4),
                     }
                     for row in explain_encounter(model, test_set, position)
-                    .head(7)
+                    .head(5)
                     .itertuples()
                 ],
             }
-            for position in positions
+            for index, position in enumerate(positions)
         ],
     }
 
@@ -168,9 +184,10 @@ def main() -> int:
     parser.add_argument("--data", type=Path, default=Path("data/diabetic_data.csv"))
     parser.add_argument("--out", type=Path, default=Path("frontend/public/demo.json"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--examples", type=int, default=3)
+    parser.add_argument("--examples", type=int, default=10)
     parser.add_argument("--model", default="MedGemma 1.5 4B (Q8)")
     parser.add_argument("--preview-out", type=Path, default=Path("frontend/public/preview.json"))
+    parser.add_argument("--cohort-out", type=Path, default=Path("frontend/public/cohort.json"))
     parser.add_argument("--preview-chars", type=int, default=1100)
     args = parser.parse_args()
 
@@ -210,6 +227,17 @@ def main() -> int:
     }
     args.preview_out.write_text(json.dumps(landing, indent=1), encoding="utf-8")
     print(f"wrote {args.preview_out} — {args.preview_out.stat().st_size / 1024:.0f} KB")
+
+    # The cohort is model output over a public dataset, so it can be served to
+    # anyone. It travels separately from the documents, which stay behind the
+    # sign-in that does not exist yet.
+    cohort = {
+        "generated_at": bundle["generated_at"],
+        **{k: bundle["risk"][k] for k in ("source", "auroc", "pr_auc", "positive_rate",
+                                          "encounters_scored", "drivers", "cohort")},
+    }
+    args.cohort_out.write_text(json.dumps(cohort, indent=1), encoding="utf-8")
+    print(f"wrote {args.cohort_out} — {args.cohort_out.stat().st_size / 1024:.0f} KB")
     return 0
 
 

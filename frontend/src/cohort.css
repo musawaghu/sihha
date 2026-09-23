@@ -1,0 +1,143 @@
+/* Discharge cohort — the triage list and the score beside it.
+ *
+ * Design.md's triage pattern: 44px rows, sunken header, hairline separators,
+ * the score right-aligned in mono and coloured by tier. Risk is a text colour
+ * and never a fill, so no row is tinted by severity; the only tinted row is
+ * the selected one, which means "selected" and nothing else.
+ */
+
+.cohort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 1024px) {
+  .cohort { grid-template-columns: 1fr; }
+}
+
+.tablewrap { overflow-x: auto; }
+
+.cohort table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 620px;
+}
+
+.cohort thead th {
+  background: var(--color-surface-sunken);
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.cohort tbody td {
+  height: var(--height-row);
+  padding: 0 var(--space-3);
+  font-size: 13px;
+  line-height: 20px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.cohort tbody tr:last-child td { border-bottom: none; }
+
+.cohort tbody tr { cursor: pointer; }
+.cohort tbody tr:hover td { background: var(--color-surface-sunken); }
+.cohort tbody tr.selected td { background: var(--color-accent-wash); }
+.cohort tbody tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--color-accent); }
+.cohort tbody tr:focus-visible { outline: none; }
+.cohort tbody tr:focus-visible td { background: var(--color-accent-wash); }
+
+.cohort .num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Risk is a text colour, never a filled pill. */
+.r-high { color: var(--color-danger); }
+.r-mod { color: var(--color-attention); }
+.r-low { color: var(--color-confirm); }
+
+.cohort .record-cell {
+  color: var(--color-text-secondary);
+  max-width: 1px;
+  width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the score beside the list ----------------------------------------- */
+.cohort-detail { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.score-value {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rule {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-4) 0;
+  width: 100%;
+}
+
+.shap { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.shap li {
+  position: relative;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+/* The bar sits behind the label at 12% of the row's own colour, so the
+   magnitude reads without a second axis to parse. */
+.shap li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: var(--bar-width, 0%);
+  border-radius: var(--radius-badge);
+  z-index: 0;
+}
+.shap li.up::before { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+.shap li.down::before { background: color-mix(in srgb, var(--color-confirm) 12%, transparent); }
+
+.shap-name {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shap-name em {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+.shap-weight {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.shap li.up .shap-weight { color: var(--color-danger); }
+.shap li.down .shap-weight { color: var(--color-confirm); }
