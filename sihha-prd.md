@@ -10,6 +10,8 @@
 
 Sihha is a clinical NLP middleware platform that converts unstructured clinical text (discharge summaries, radiology reports) into structured, coded, HIPAA-compliant data — enabling hospitals and health systems to run risk prediction and analytics on data that currently sits unusable in free text.
 
+**"HIPAA-compliant" above is the target end state, not a description of today.** The pipeline removes all 18 Safe Harbor identifiers now, which is a capability; compliance is a posture, and it needs a signed BAA and HIPAA-eligible hosting that arrive with the first pilot (§7). Until both exist, nothing outside this document — no landing page, no post, no deck — describes Sihha as HIPAA-compliant. The distinction is worth holding precisely because a hospital's privacy officer will hold it too.
+
 **The goal:** turn a clinical document a machine cannot use into coded data it can, then predict something useful from it and show the reasoning.
 
 **How the MVP works**, per document:
@@ -60,10 +62,10 @@ Health systems know this is a problem (evidenced by large payers like CVS active
 ### Product success metrics (MVP)
 | Metric | Target |
 |---|---|
-| Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set |
-| De-identification recall (PHI caught) | ≥ 0.99 (false negatives are the highest-risk failure mode) |
-| Readmission risk model AUC | ≥ 0.66 on UCI Diabetes 130-US Hospitals — the best published baseline there (XGBoost, 0.667). The earlier 0.70 target assumed MIMIC-IV features |
-| End-to-end processing latency per document | < 30 seconds. First measurement: ~15 s for the extraction call alone (MedGemma 1.5 4B Q8 on an RTX 2060 Super, ~700 output tokens), before the code-selection call. To be measured on the deployment host, not estimated — this target was set for a rules-based pipeline running at 72 ms/doc. For a batch architecture, throughput is the operative number. |
+| Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set. Currently medications 0.93, conditions 0.70 on 20 synthetic notes — self-graded, and the sample is too small to publish from |
+| De-identification recall (PHI caught) | ≥ 0.99 (false negatives are the highest-risk failure mode). **Met:** 1.000 span recall on 200 synthetic notes across all 18 categories, over-redactions 1.5% of predictions. n2c2 2014 remains the benchmark |
+| Readmission risk model AUC | ≥ 0.66 on UCI Diabetes 130-US Hospitals — the best published baseline there (XGBoost, 0.667). The earlier 0.70 target assumed MIMIC-IV features. **Met:** 0.671, held out by patient rather than by encounter, which is the harder measurement |
+| End-to-end processing latency per document | < 30 seconds. **Met:** 17.0 s median on an NVIDIA L4 — de-identification, extraction and code assignment together, measured rather than estimated. For a batch architecture throughput is the operative number, and cold start is excluded since it amortises across a run |
 | Pilot design partner onboarded | 1 within 6 months of MVP completion |
 
 ---
@@ -249,16 +251,17 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 ## 10. Milestones (Indicative)
 
 1. **Done:** De-identification pipeline — 1.000 span recall on synthetic across all 18 categories, category recall 0.975, realistic surrogates with per-document date shifting. Remaining: validation against n2c2 gold PHI, which is the only number that counts
-2. **Built; first local run done; Cloud Run deployment written, not yet run:** Model runtime — structured-output client, self-hosted-endpoint enforcement
-3. **Built, awaiting a model endpoint:** SLM extraction stage (medications, diagnoses, lab findings) with source-span resolution and assertion status
-4. **Built, awaiting a model endpoint:** Retrieve-then-select code assignment, review queue for failures
-5. **Built, awaiting a model endpoint:** Extraction evaluation harness against the ≥0.85 F1 gate
-6. **Then:** Readmission risk model + SHAP explainability, trained on UCI Diabetes 130-US Hospitals — a free download, so nothing blocks it
-7. **Weeks 15–18:** FastAPI backend and dashboard; deploy to Railway + Vercel
-8. **Weeks 19–20:** End-to-end testing, security review
-9. **Week 21+:** Design partner outreach and pilot onboarding
+2. **Done:** Model runtime — structured-output client, self-hosted-endpoint enforcement. Running on an NVIDIA L4 in our own GCP project; Cloud Run is the intended home once GPU quota is granted
+3. **Done, and measured:** SLM extraction with source-span resolution and assertion status. Medications F1 0.93 (clears the gate), conditions 0.70 (does not), on 20 synthetic notes
+4. **Done:** Retrieve-then-select code assignment with a review queue. Code accuracy 0.99 on medications, retriever recall@5 1.000
+5. **Done:** Extraction evaluation harness against the ≥0.85 F1 gate. Next run is the full 200-note corpus, since 20 notes is too small to publish from
+6. **Done:** Readmission risk model + SHAP explainability on UCI Diabetes 130 — AUROC 0.671 against the 0.66 gate, split by patient
+7. **Dashboard done; API deferred:** a read-only review dashboard over precomputed results, and a public site at sihha-sooty.vercel.app. FastAPI and Postgres wait for a pilot: serving is read-only precomputed, so an authenticated API buys nothing until there is a real document and an access model to enforce
+8. **Next:** the 200-note eval, then n2c2 and i2b2 validation — the only numbers that count
+9. **Running now:** design partner outreach — the demand check below
 
-**Alongside:** the demand check (§9) — a LinkedIn post and waitlist, measured by buyer calls.
+**Alongside, and live:** the demand check (§9) — a public landing page with a real worked
+example, a waitlist, and a LinkedIn post. Measured by buyer calls, not sign-ups.
 
 Only the n2c2 benchmarks sit behind an access queue. Everything else runs on synthetic data or free downloads.
 
