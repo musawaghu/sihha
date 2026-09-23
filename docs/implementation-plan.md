@@ -13,7 +13,7 @@ a lawyer's review of those licences.
 | De-identification | **Gate met** — 1.000 span recall on synthetic, all 18 categories, 72 ms/doc. Category recall 0.975. Over-redactions 1.5% of predictions, down from 4.4%. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
 | Steps 1, 3, 4, 5 | **Built and scored against the real model** on 20 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
-| Extraction quality | **Medications pass:** F1 **0.961** (P 1.000, R 0.925), assertion 1.000, code accuracy 0.990, retriever recall@5 1.000. **Conditions fail:** F1 **0.702** (P 0.986, R 0.545), assertion 0.736, code 0.785. Zero extraction failures; median 17.0 s/note, p95 20.4 s |
+| Extraction quality | On **20 synthetic notes** — too small a sample for three decimals, see below. Medications F1 **0.929** (P 1.000, R 0.868), assertion 1.000, code 0.989. Conditions F1 **0.699** (P 0.986, R 0.542), assertion 0.741, code 0.804. One extraction failure; median 17.0 s/note |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
@@ -24,11 +24,21 @@ a lawyer's review of those licences.
 20 synthetic notes, MedGemma 1.5 4B Q8, temperature 0, on an L4. Rerunning gives identical
 scores, so every effect below is deterministic, not sampling noise.
 
-| | Medications | Conditions |
-|---|---|---|
-| First run | 0.830 | 0.605 |
-| + 8192-token budget, sectioned prompt | 0.893 | 0.685 |
-| + de-ID drug guard | **0.961** | **0.702** |
+| | Medications | Conditions | Notes that failed |
+|---|---|---|---|
+| First run | 0.830 | 0.605 | 3 |
+| + 8192-token budget, sectioned prompt | 0.893 | 0.685 | 1 |
+| + de-ID drug guard | 0.961 | 0.702 | 0 |
+| + place rule, paragraph clamp, category fix | **0.929** | **0.699** | 1 |
+
+**Read that last row as noise, not a regression.** The de-ID fixes changed the redacted
+text, so the model's input changed, and one note went long again and scored zero. A note
+carries about five medications — roughly five points of recall out of 106 mentions — so a
+single failure moves medication F1 by about four points. Every delta in this table sits
+inside that band. The direction of the first three rows is trustworthy because each had a
+mechanism behind it (failures 3 → 1 → 0); no individual figure is trustworthy to three
+decimals. **Twenty notes is too small.** The corpus holds 200, and a run across all of them
+costs about an hour of VM time; do that before quoting a number anywhere that matters.
 
 1. **Output truncation was losing whole notes — fixed.** Three of 20 notes ran past the
    4096-token budget; the client rejects truncated JSON, so those notes scored zero. They

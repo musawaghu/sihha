@@ -1,0 +1,177 @@
+"""CLI: bundle pipeline output and risk-model output into one file for the dashboard.
+
+    python scripts/export_demo_data.py --results data/results/demo.jsonl
+
+Produces `frontend/public/demo.json`: processed documents on one side, the
+readmission model on the other.
+
+The two halves come from different corpora and the file says so, because they
+are not one flow yet. The pipeline reads notes and emits ICD-10; the risk
+model reads the structured ICD-9 features of UCI Diabetes 130. Bridging them
+needs the condition-group crosswalk, so until that exists the dashboard shows
+a real document and a real scored encounter side by side, never one implied to
+produce the other.
+
+Synthetic notes only. A public demo may not serve n2c2, Indiana or client
+text, so this script refuses any other data source.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from sihha.config import get_settings  # noqa: E402
+from sihha.ml.readmission import (  # noqa: E402
+    attributions,
+    evaluate,
+    explain_encounter,
+    load_dataset,
+    split,
+    train,
+)
+
+# Column names as a clinician would read them. Presentation only -- the model
+# and its tests speak the corpus's own names.
+_READABLE = {
+    "number_inpatient": "Prior inpatient admissions",
+    "discharge_disposition_id": "Discharge disposition",
+    "diag_1_group": "Primary diagnosis group",
+    "diag_2_group": "Secondary diagnosis group",
+    "diag_3_group": "Third diagnosis group",
+    "number_diagnoses": "Number of diagnoses",
+    "medical_specialty": "Admitting specialty",
+    "diabetesMed": "On diabetes medication",
+    "num_medications": "Medications given",
+    "num_lab_procedures": "Lab procedures",
+    "num_procedures": "Procedures",
+    "time_in_hospital": "Days in hospital",
+    "number_outpatient": "Prior outpatient visits",
+    "number_emergency": "Prior emergency visits",
+    "age": "Age band",
+    "race": "Race",
+    "gender": "Gender",
+    "admission_type_id": "Admission type",
+    "admission_source_id": "Admission source",
+    "max_glu_serum": "Glucose serum test",
+    "A1Cresult": "A1c result",
+    "change": "Medication changed",
+    "insulin": "Insulin",
+    "metformin": "Metformin",
+}
+
+# Discharge disposition ids the dashboard would otherwise show as bare
+# numbers. From IDS_mapping.csv, shortened.
+_DISPOSITION = {
+    "1": "Discharged home",
+    "2": "Transferred to another hospital",
+    "3": "Transferred to a skilled nursing facility",
+    "4": "Transferred to an intermediate care facility",
+    "5": "Transferred to another inpatient institution",
+    "6": "Home with home health service",
+    "7": "Left against medical advice",
+    "8": "Home under care of a home IV provider",
+    "18": "Not mapped",
+    "22": "Transferred to rehabilitation",
+    "25": "Not billed",
+}
+
+
+def readable(feature: str, value: object) -> str:
+    """The value as a person would read it, not as the corpus stores it."""
+    text = str(value)
+    if feature == "discharge_disposition_id":
+        return _DISPOSITION.get(text, f"Disposition {text}")
+    if feature == "diabetesMed" or feature == "change":
+        return {"Yes": "Yes", "No": "No", "Ch": "Changed"}.get(text, text)
+    if text == "?":
+        return "Not recorded"
+    return text
+
+
+def risk_section(data_path: Path, seed: int, examples: int) -> dict:
+    dataset = load_dataset(data_path)
+    train_set, test_set = split(dataset, seed=seed)
+    model = train(train_set, seed=seed)
+    scores = evaluate(model, test_set)
+    predicted = model.predict(test_set)
+
+    # A spread of encounters rather than the first few: the dashboard should
+    # open showing what a high risk and a low risk actually look like.
+    order = predicted.argsort()
+    positions = [
+        int(order[-1]),
+        int(order[len(order) // 2]),
+        int(order[0]),
+    ][:examples]
+
+    return {
+        "source": "UCI Diabetes 130-US Hospitals (CC BY 4.0), held-out patients",
+        "auroc": round(scores.auroc, 3),
+        "pr_auc": round(scores.pr_auc, 3),
+        "positive_rate": round(scores.positive_rate, 3),
+        "encounters_scored": scores.encounters,
+        "drivers": [
+            {"feature": _READABLE.get(name, name), "mean_abs_shap": round(float(value), 4)}
+            for name, value in attributions(model, test_set, seed=seed).head(8).items()
+        ],
+        "examples": [
+            {
+                "probability": round(float(predicted[position]), 4),
+                "readmitted": bool(test_set.labels.iloc[position]),
+                "contributions": [
+                    {
+                        "feature": _READABLE.get(row.feature, row.feature),
+                        "value": readable(row.feature, row.value),
+                        "contribution": round(float(row.contribution), 4),
+                    }
+                    for row in explain_encounter(model, test_set, position)
+                    .head(7)
+                    .itertuples()
+                ],
+            }
+            for position in positions
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results", type=Path, default=Path("data/results/demo.jsonl"))
+    parser.add_argument("--data", type=Path, default=Path("data/diabetic_data.csv"))
+    parser.add_argument("--out", type=Path, default=Path("frontend/public/demo.json"))
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--examples", type=int, default=3)
+    args = parser.parse_args()
+
+    source = get_settings().data_source.value
+    if source != "synthetic":
+        print(f"refusing to export a {source} corpus: a demo serves synthetic text only")
+        return 2
+
+    for path in (args.results, args.data):
+        if not path.exists():
+            print(f"not found: {path}", file=sys.stderr)
+            return 2
+
+    documents = [json.loads(line) for line in args.results.read_text(encoding="utf-8").splitlines()]
+    bundle = {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "documents": documents,
+        "risk": risk_section(args.data, args.seed, args.examples),
+    }
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    kb = args.out.stat().st_size / 1024
+    print(f"wrote {args.out} — {len(documents)} documents, {kb:.0f} KB")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
