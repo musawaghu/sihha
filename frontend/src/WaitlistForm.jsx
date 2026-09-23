@@ -42,6 +42,16 @@ export default function WaitlistForm() {
       ]),
     );
 
+    // The honeypot is a field no person can see and no person fills in. A bot
+    // fills every field it finds, so anything here means the submission is
+    // automated -- drop it, and tell the sender it worked, because saying
+    // "rejected" is how a bot learns to try again.
+    if (payload._gotcha) {
+      setState("sent");
+      return;
+    }
+    delete payload._gotcha;
+
     if (!ENDPOINT) {
       setState("failed");
       setMessage(
@@ -80,6 +90,18 @@ export default function WaitlistForm() {
 
   return (
     <form className="card waitlist" onSubmit={submit} noValidate={false}>
+      {/* Names the email Formspree sends, so a real enquiry is not lost in a
+          folder of unlabelled form mail. */}
+      <input type="hidden" name="_subject" value="Sihha — register interest" />
+      <input
+        type="text"
+        name="_gotcha"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px" }}
+      />
+
       <div className="field">
         <label htmlFor="wl-email">Email</label>
         <input
