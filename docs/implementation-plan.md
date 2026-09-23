@@ -12,11 +12,12 @@ a lawyer's review of those licences.
 |---|---|
 | De-identification | **Working** — 0.994 span recall on synthetic, 17/18 categories at 1.000, 74 ms/doc. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
-| Steps 1, 3, 4, 5 | **Built, and scored against the real model.** First full eval: 20 synthetic notes on an L4, median 16.5 s/note. **Both types below the 0.85 gate** — see below |
+| Steps 1, 3, 4, 5 | **Built and scored against the real model** on 20 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
 | Extraction quality | **Medications pass:** F1 **0.961** (P 1.000, R 0.925), assertion 1.000, code accuracy 0.990, retriever recall@5 1.000. **Conditions fail:** F1 **0.702** (P 0.986, R 0.545), assertion 0.736, code 0.785. Zero extraction failures; median 17.0 s/note, p95 20.4 s |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
-| Everything else | Not started. `ml/`, `api/`, `audit/` are empty packages |
+| Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
+| Everything else | Not started. `api/` and `audit/` are empty packages |
 
 ## Recall: three causes, two fixed
 
@@ -102,8 +103,8 @@ general visibility?
 
 ## Order of work
 
-Steps 1–5 are built and wait on a model endpoint. Step 6 needs only a free download. Only
-the n2c2 benchmarks sit behind an access queue. Step 7 follows 5.
+Steps 1–6 are built and measured. Only the n2c2 benchmarks sit behind an access queue, and
+they are what decides whether the synthetic scores mean anything. Step 7 follows.
 
 ### 1. Model runtime — `src/sihha/llm/`
 
@@ -208,10 +209,31 @@ annotations, whose exact coverage needs checking once the data arrives.
 
 ### 6. Readmission model — `src/sihha/ml/readmission.py`
 
-Trains on **UCI Diabetes 130-US Hospitals** (CC BY 4.0, free download): 101,766 encounters
-with a 30-day readmission label, ICD-9 diagnoses and medications. Logistic regression or
-gradient boosting, plus SHAP. Published baselines reach 0.667 AUROC (XGBoost) and 0.642
-(logistic regression), so the gate is 0.66.
+**Built. AUROC 0.671, gate 0.66.** Histogram gradient boosting over 99,343 encounters of
+UCI Diabetes 130-US Hospitals (CC BY 4.0), with SHAP attributions. Published baselines reach
+0.667 (XGBoost) and 0.642 (logistic regression), so the gate is 0.66 — but see the split
+note below before comparing.
+
+Three handling decisions, each of which inflates the score when skipped:
+
+* **Split by patient, not encounter.** 16,773 patients have repeat admissions. A random
+  encounter split scores the model on people it trained on. Baselines that do not state
+  how they split are not comparable, and are probably optimistic — so 0.671 here is worth
+  more than 0.667 there.
+* **Drop the 2,423 encounters that cannot be readmitted** (expired, hospice). Keeping them
+  teaches a rule that is true and useless.
+* **`<30` only is positive.** A readmission at 40 days does not count against a 30-day
+  measure, so `>30` joins `NO`.
+
+**Categories are one-hot, not passed to the learner as native categoricals.** That costs
+~0.003 AUROC and buys correct explanations: with native categoricals SHAP does not
+reconstruct the model's own output — measured 3.7 off in log-odds, which would have made
+the dashboard confidently wrong. Contributions are summed back per source feature, so an
+explanation still reads `discharge_disposition_id` rather than 25 dummy columns, and a test
+asserts the additivity.
+
+What drives the score, by mean |SHAP|: prior inpatient admissions, then discharge
+disposition, then primary diagnosis group — clinically unsurprising, which is the point.
 
 Features are defined on **condition groups** that both code sets map into — ICD-9 from UCI,
 ICD-10 categories from Sihha's extraction — via the free CMS crosswalk (GEMs). That is what

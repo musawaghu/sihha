@@ -88,7 +88,12 @@ class Settings(BaseSettings):
     # logs and tracebacks.
     llm_api_key: SecretStr | None = None
 
-    @field_validator("mapping_confidence_threshold", "deid_recall_gate", "extraction_f1_gate")
+    @field_validator(
+        "mapping_confidence_threshold",
+        "deid_recall_gate",
+        "extraction_f1_gate",
+        "readmission_auc_gate",
+    )
     @classmethod
     def _unit_interval(cls, v: float) -> float:
         if not 0.0 <= v <= 1.0:
