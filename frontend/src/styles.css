@@ -452,65 +452,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: relative;
 }
 
-.example-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: var(--space-5);
-}
-
-.score { display: flex; align-items: baseline; gap: var(--space-3); }
-.score .value {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-.score.high .value { color: var(--color-danger); }
-.score.moderate .value { color: var(--color-attention); }
-.score.low .value { color: var(--color-confirm); }
-.score .tier { display: flex; flex-direction: column; gap: 2px; }
-
-.contributions { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
-.contributions li {
-  height: 32px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: var(--space-3);
-  position: relative;
-  padding: 0 var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-.contributions li::before {
-  content: "";
-  position: absolute;
-  inset: 2px auto 2px 0;
-  width: var(--bar-width, 0%);
-  border-radius: var(--radius-badge);
-}
-.contributions li.up::before { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
-.contributions li.down::before { background: color-mix(in srgb, var(--color-confirm) 12%, transparent); }
-
-.contributions .c-name { position: relative; font-size: 13px; line-height: 20px; min-width: 0; }
-.contributions .c-name em {
-  font-style: normal;
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.contributions .c-value {
-  position: relative;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 14px;
-  line-height: 20px;
-  text-align: right;
-}
-.contributions li.up .c-value { color: var(--color-danger); }
-.contributions li.down .c-value { color: var(--color-confirm); }
-
 .model-note {
   margin: 0;
   font-family: var(--font-mono);
