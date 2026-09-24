@@ -13,12 +13,6 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Environment(StrEnum):
-    LOCAL = "local"
-    DEV = "dev"
-    PILOT = "pilot"
-
-
 class DataSource(StrEnum):
     """Which corpus the pipeline is running against.
 
@@ -43,7 +37,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    environment: Environment = Environment.LOCAL
     data_source: DataSource = DataSource.SYNTHETIC
 
     # --- Storage -----------------------------------------------------------
@@ -51,13 +44,6 @@ class Settings(BaseSettings):
 
     # GCP settings (project, GCS bucket, KMS key) are added when the stages
     # that need them land, rather than sitting here unread.
-
-    # --- Pipeline gates ----------------------------------------------------
-    # Below this score a code mapping goes to the review queue rather than
-    # being written as a resolved concept (FR-11).
-    mapping_confidence_threshold: float = 0.85
-    # Documents exceeding this budget are flagged; the NFR target is 30s.
-    max_processing_seconds: float = 30.0
 
     # --- Evaluation gates --------------------------------------------------
     deid_recall_gate: float = 0.99
@@ -89,7 +75,6 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
 
     @field_validator(
-        "mapping_confidence_threshold",
         "deid_recall_gate",
         "extraction_f1_gate",
         "readmission_auc_gate",
