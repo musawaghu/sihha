@@ -13,7 +13,7 @@ a lawyer's review of those licences.
 | De-identification | **Gate met** — 1.000 span recall on synthetic, all 18 categories, 72 ms/doc. Category recall 0.975. Over-redactions 1.5% of predictions, down from 4.4%. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
 | Steps 1, 3, 4, 5 | **Built and scored against the real model** on all 200 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
-| Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s |
+| Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s. Full report: `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
@@ -355,6 +355,9 @@ MIMIC-IV is deferred (see Decisions).
 - **Public demos serve synthetic data only.** n2c2 access is per user under a signed DUA, and
   the Indiana reports may not leave the research group; views over either require
   authentication.
+- **Only synthetic eval reports are committed.** A report's worked examples quote source
+  text, so a report over n2c2 or Indiana notes stays in the gitignored `eval/results/`, never
+  in `docs/evals/`.
 - **Academic until a lawyer reviews the licences.** Nothing trained on n2c2 or the Indiana
   reports ships in a commercial product.
 
