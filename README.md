@@ -110,11 +110,12 @@ processing on your own cloud account.
 
 **Today that L4 is a Compute Engine VM, not Cloud Run**, because Cloud Run GPU quota was
 refused on a new project — see `docs/implementation-plan.md` for the quota story and the
-exact commands. About $0.71/hour, billed whenever the VM is running, so stop it when done.
-Ollama binds to loopback and an SSH tunnel keeps it there:
+exact commands. About $0.71/hour, billed whenever the VM is running. Between runs the VM is
+deleted and kept only as the snapshot `sihha-medgemma-py311`; the plan shows how to restore
+it, in whichever zone has an L4 free. Ollama binds to loopback and an SSH tunnel keeps it there:
 
 ```bash
-gcloud compute ssh sihha-medgemma-vm --zone us-central1-a -- -N -L 11434:localhost:11434  # keep running
+gcloud compute ssh sihha-medgemma-vm --zone <zone> -- -N -L 11434:localhost:11434  # keep running
 export SIHHA_LLM_ENDPOINT=http://localhost:11434/v1 SIHHA_LLM_MODEL=sihha-medgemma   # second terminal
 ```
 
@@ -159,10 +160,10 @@ de-identification clears the ≥0.99 gate.
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | **PASS** — 1.000 span recall on synthetic, all 18 categories; over-redactions 1.5% of predictions |
-| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 20 synthetic notes: medications **0.929 PASS**, conditions **0.699 FAIL**. One failed note moves these ~4 points, so run the full 200 before quoting them |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 200 synthetic notes: medications **0.948 PASS**, conditions **0.716 FAIL** — recall 0.563 against precision 0.985. 5 of 200 notes failed extraction |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | **PASS** — 0.671 on held-out *patients* (UCI Diabetes 130). PR-AUC 0.232 against an 11.4% positive rate |
-| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 17.0 s/note end to end on an L4 (de-ID, extraction, coding), Q8; p95 20.4 s |
+| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 17.6 s/note end to end on an L4 (de-ID, extraction, coding), Q8; p95 22.4 s, over 200 notes |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains

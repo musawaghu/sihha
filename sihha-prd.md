@@ -62,10 +62,10 @@ Health systems know this is a problem (evidenced by large payers like CVS active
 ### Product success metrics (MVP)
 | Metric | Target |
 |---|---|
-| Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set. Currently medications 0.93, conditions 0.70 on 20 synthetic notes — self-graded, and the sample is too small to publish from |
+| Medication/diagnosis extraction accuracy (F1) | ≥ 0.85 against clinician-annotated validation set. Currently medications 0.95, conditions 0.72 on 200 synthetic notes — self-graded; n2c2 2018 and i2b2 2010 are the real test |
 | De-identification recall (PHI caught) | ≥ 0.99 (false negatives are the highest-risk failure mode). **Met:** 1.000 span recall on 200 synthetic notes across all 18 categories, over-redactions 1.5% of predictions. n2c2 2014 remains the benchmark |
 | Readmission risk model AUC | ≥ 0.66 on UCI Diabetes 130-US Hospitals — the best published baseline there (XGBoost, 0.667). The earlier 0.70 target assumed MIMIC-IV features. **Met:** 0.671, held out by patient rather than by encounter, which is the harder measurement |
-| End-to-end processing latency per document | < 30 seconds. **Met:** 17.0 s median on an NVIDIA L4 — de-identification, extraction and code assignment together, measured rather than estimated. For a batch architecture throughput is the operative number, and cold start is excluded since it amortises across a run |
+| End-to-end processing latency per document | < 30 seconds. **Met:** 17.6 s median, 22.4 s p95, across 200 notes on an NVIDIA L4 — de-identification, extraction and code assignment together, measured rather than estimated. For a batch architecture throughput is the operative number, and cold start is excluded since it amortises across a run |
 | Pilot design partner onboarded | 1 within 6 months of MVP completion |
 
 ---
@@ -252,12 +252,12 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 
 1. **Done:** De-identification pipeline — 1.000 span recall on synthetic across all 18 categories, category recall 0.975, realistic surrogates with per-document date shifting. Remaining: validation against n2c2 gold PHI, which is the only number that counts
 2. **Done:** Model runtime — structured-output client, self-hosted-endpoint enforcement. Running on an NVIDIA L4 in our own GCP project; Cloud Run is the intended home once GPU quota is granted
-3. **Done, and measured:** SLM extraction with source-span resolution and assertion status. Medications F1 0.93 (clears the gate), conditions 0.70 (does not), on 20 synthetic notes
+3. **Done, and measured:** SLM extraction with source-span resolution and assertion status. Medications F1 0.95 (clears the gate), conditions 0.72 (does not), on 200 synthetic notes
 4. **Done:** Retrieve-then-select code assignment with a review queue. Code accuracy 0.99 on medications, retriever recall@5 1.000
-5. **Done:** Extraction evaluation harness against the ≥0.85 F1 gate. Next run is the full 200-note corpus, since 20 notes is too small to publish from
+5. **Done:** Extraction evaluation harness against the ≥0.85 F1 gate, run across the full 200-note synthetic corpus
 6. **Done:** Readmission risk model + SHAP explainability on UCI Diabetes 130 — AUROC 0.671 against the 0.66 gate, split by patient
 7. **Dashboard done; API deferred:** a read-only review dashboard over precomputed results, and a public site at sihha-sooty.vercel.app. FastAPI and Postgres wait for a pilot: serving is read-only precomputed, so an authenticated API buys nothing until there is a real document and an access model to enforce
-8. **Next:** the 200-note eval, then n2c2 and i2b2 validation — the only numbers that count
+8. **Next:** n2c2 and i2b2 validation — the only numbers that count
 9. **Running now:** design partner outreach — the demand check below
 
 **Alongside, and live:** the demand check (§9) — a public landing page with a real worked

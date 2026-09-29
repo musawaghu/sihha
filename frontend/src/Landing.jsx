@@ -46,8 +46,8 @@ const STAGES = [
 
 const NUMBERS = [
   ["De-identification recall", "1.000", "200 synthetic notes, all 18 categories"],
-  ["Medication extraction, F1", "0.93", "20 synthetic notes"],
-  ["Condition extraction, F1", "0.70", "20 synthetic notes — below target"],
+  ["Medication extraction, F1", "0.95", "200 synthetic notes"],
+  ["Condition extraction, F1", "0.72", "200 synthetic notes — below target"],
   ["Readmission AUROC", "0.671", "19,821 held-out admissions"],
 ];
 
