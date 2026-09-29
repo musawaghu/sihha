@@ -159,10 +159,12 @@ Windows; the run is detached and survives it being killed.
 The 200-note run, the snapshot-and-delete, and the Formspree check (a live submission
 arrived on 2026-09-23) are done.
 
-**1. Send the Harvard DBMI request** — n2c2 2014, 2018 and i2b2 2010 together (see Access
-prerequisites). It takes days to weeks, and it is the only route to a number that is not
-self-graded: de-ID's 1.000 and conditions' 0.72 are both scored against a generator written
-alongside the pipeline. Check the portal first; it was reported closed from late July.
+**1. Independent gold data: working towards PhysioNet, waiting on n2c2.** De-ID's 1.000 and
+conditions' 0.72 are both scored against a generator written alongside the pipeline; only
+human-annotated notes can check them. A request to the n2c2 portal on 2026-09-29 found it
+still closed, so n2c2 and i2b2 wait for it to reopen. Meanwhile PhysioNet credentialing —
+not yet started — unlocks stand-ins for the de-ID and condition benchmarks. Both routes are
+under Access prerequisites.
 
 **2. Demand check.** The post is drafted and the landing page is live at
 `sihha-sooty.vercel.app`. A custom domain (~$12/yr) is worth buying before posting — a
@@ -331,17 +333,35 @@ score with SHAP attributions, the review queue, and a "flag as incorrect" contro
 
 ## Access prerequisites
 
-The n2c2 request takes days to weeks, so send it now. The rest are immediate downloads.
+n2c2 and PhysioNet each take days to weeks once started. The rest are immediate downloads.
 
-1. **Harvard DBMI** — n2c2 2014 (PHI gold), i2b2 2010 (conditions), n2c2 2011 (UPMC
-   radiology reports) and n2c2 2018 (medications), with i2b2 2009 as the medication fallback.
-   **Request all of them together**; same portal, same queue. The portal was reported
-   unavailable with registration closed from late July 2026 — check before relying on it.
-2. **Indiana University chest X-ray reports** — free from NLM Open-i, no account. Do not share
+1. **Harvard DBMI — waiting for the portal to reopen.** n2c2 2014 (PHI gold), i2b2 2010
+   (conditions), n2c2 2011 (UPMC radiology reports) and n2c2 2018 (medications), with i2b2
+   2009 as the medication fallback. **Request all of them together**; same portal, same
+   queue. A request on 2026-09-29 found it closed: "Temporarily Unavailable", registration
+   shut since at least 28 July, no reopening date, and the legacy i2b2.org portal erroring.
+   Check it periodically; n2c2 stays the benchmark reviewers will ask about.
+2. **PhysioNet — working towards credentialing, not yet started.** A CITI "Data or
+   Specimens Only Research" course, then an application that names a reference; approval
+   takes days to weeks. One credential covers two stand-ins for the closed portal, each
+   under its own DUA:
+   - *Deidentified Medical Text* — 2,434 MIMIC-II nursing notes, PHI marked by three or more
+     human reviewers. Stands in for n2c2 2014. Nursing notes, not discharge summaries, and
+     its PHI categories do not map one-to-one onto our 18.
+   - *ShARe/CLEF eHealth 2013* and *2014 Task 2* — disorder mention spans on MIMIC-II notes
+     with SNOMED CT codes, plus negation, uncertainty and historical attributes. Stands in
+     for i2b2 2010, and scores assertion status too.
+
+   Nothing on PhysioNet replaces n2c2 2018's human medication gold, so medications wait for
+   n2c2. The notes may not be shared or sent to a third-party model API; self-hosted
+   MedGemma in our own project is the intended setup, but confirm it against PhysioNet's
+   guidance on LLM use before the first run. This does not undo the MIMIC-IV deferral below
+   — the credential is for these two gold corpora.
+3. **Indiana University chest X-ray reports** — free from NLM Open-i, no account. Do not share
    outside the research group; credit the National Library of Medicine.
-3. **UCI Diabetes 130-US Hospitals** — free download, no account. CC BY 4.0.
+4. **UCI Diabetes 130-US Hospitals** — free download, no account. CC BY 4.0.
 
-4. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
+5. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
 
 MIMIC-IV is deferred (see Decisions).
 
@@ -356,8 +376,8 @@ MIMIC-IV is deferred (see Decisions).
   the Indiana reports may not leave the research group; views over either require
   authentication.
 - **Only synthetic eval reports are committed.** A report's worked examples quote source
-  text, so a report over n2c2 or Indiana notes stays in the gitignored `eval/results/`, never
-  in `docs/evals/`.
+  text, so a report over n2c2, PhysioNet or Indiana notes stays in the gitignored
+  `eval/results/`, never in `docs/evals/`.
 - **Academic until a lawyer reviews the licences.** Nothing trained on n2c2 or the Indiana
   reports ships in a commercial product.
 
