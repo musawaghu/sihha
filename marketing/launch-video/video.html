@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+<!-- The live site's own compiled stylesheet: every token and component rule. -->
+<link rel="stylesheet" href="site/site.css" />
+<style>
+  /* Frame size: landscape by default; setup() adds html.vertical for 1080x1920. */
+  html { --W: 1920px; --H: 1080px; }
+  html.vertical { --W: 1080px; --H: 1920px; }
+  html, body { margin: 0; width: var(--W); height: var(--H); overflow: hidden; }
+  #stage { position: relative; width: var(--W); height: var(--H); overflow: hidden; background: var(--color-canvas); }
+  .scene { position: absolute; inset: 0; }
+  .layer { position: absolute; will-change: opacity, transform; }
+
+  /* The site's nav, full width, as the frame for the product scenes. */
+  #nav { left: 0; top: 0; width: 1920px; }
+  #nav .nav { position: static; }
+
+  /* Video-sized section heads, in the site's own tokens. */
+  .vhead { left: 160px; width: 1600px; }
+  .vhead h2 { font-size: 26px; line-height: 32px; font-weight: 600; color: var(--color-text-secondary); letter-spacing: 0; margin: 0 0 10px; }
+  .vhead p { font-size: 46px; line-height: 56px; font-weight: 600; letter-spacing: -0.015em; color: var(--color-text); margin: 0; max-width: 1500px; text-wrap: balance; }
+
+  /* 1. Hook */
+  #texture { left: 210px; top: 0; width: 1500px; opacity: 0.11; }
+  #texture .note { font-size: 30px; line-height: 46px; }
+  #hook { left: 210px; top: 390px; width: 1500px; font-size: 80px; line-height: 94px; font-weight: 600; letter-spacing: -0.025em; color: var(--color-text); margin: 0; text-wrap: balance; }
+  .w { display: inline-block; will-change: opacity, transform; }
+  /* A solid band of canvas behind each line of the hook, so the prose behind
+     never runs through the words. */
+  #hook .band { padding: 2px 18px; margin-left: -18px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+  /* 2. Reveal — the real hero, enlarged */
+  #hero { left: 210px; top: 250px; width: 1500px; }
+  #hero .caption { font-size: 22px; line-height: 28px; letter-spacing: 0.06em; }
+  #hero h1 { font-size: 92px; line-height: 104px; letter-spacing: -0.03em; margin: 22px 0 34px; max-width: 1300px; }
+  #hero .hero-technical { font-size: 24px; line-height: 38px; max-width: 1300px; color: var(--color-text-secondary); margin: 0; }
+
+  /* 3 and 4. Real components at 1.3x, in the site's 1232px column */
+  .zoom { left: 160px; width: 1232px; transform-origin: top left; }
+  /* The note scrolls inside its own window, below the legend, like the card
+     would if it were scrolled. */
+  #demo .note-window { height: 396px; overflow: hidden; }
+  #demo .demo-note .note { will-change: transform; }
+  #demo .demo-caption { display: none; }
+  .note mark { text-decoration-color: transparent !important; }
+
+  /* 6. Outro */
+  #outro { left: 0; top: 0; width: var(--W); height: var(--H); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; }
+  #outro .brand { font-size: 132px; line-height: 132px; font-weight: 600; letter-spacing: -0.035em; color: var(--color-text); }
+  #outro .cta-row { display: flex; align-items: center; gap: 36px; }
+  #outro .button-primary { height: 76px; padding: 0 40px; font-size: 32px; border-radius: 8px; }
+  #outro .url { font-family: var(--font-mono); font-size: 34px; color: var(--color-text-secondary); }
+  #outro .caption { font-size: 22px; line-height: 28px; letter-spacing: 0.06em; }
+
+  #cursor { left: 0; top: 0; width: 40px; height: 40px; filter: drop-shadow(0 3px 6px rgba(24,24,27,0.25)); transform-origin: 6px 4px; }
+
+  /* ---- Vertical, 1080x1920, for a phone held upright -----------------------
+     The site's own layout below 1024px: demo and cohort stack, the nav keeps
+     only the wordmark and the button. Everything is sized to read on a phone,
+     where one video pixel is about a third of a point. */
+  html.vertical #nav { width: 720px; transform: scale(1.5); transform-origin: top left; }
+  html.vertical #nav .nav-items { display: none; }
+  html.vertical .vhead { left: 72px; width: 936px; }
+  html.vertical .vhead h2 { font-size: 36px; line-height: 44px; margin-bottom: 14px; }
+  html.vertical .vhead p { font-size: 64px; line-height: 74px; max-width: 936px; }
+  html.vertical #texture { left: 72px; width: 936px; }
+  html.vertical #texture .note { font-size: 34px; line-height: 52px; }
+  html.vertical #hook { left: 72px; width: 936px; font-size: 96px; line-height: 110px; }
+  /* In a narrow frame the lines are short, so the band covers the whole block
+     rather than each line, or stray prose shows beside the words. */
+  html.vertical #hook .band { display: block; padding: 28px 18px; }
+  html.vertical #hero { left: 72px; width: 936px; }
+  html.vertical #hero .caption { font-size: 28px; line-height: 36px; }
+  html.vertical #hero h1 { font-size: 112px; line-height: 122px; margin: 28px 0 44px; }
+  html.vertical #hero .hero-technical { font-size: 32px; line-height: 50px; }
+  html.vertical .zoom { left: 72px; width: 624px; }
+  html.vertical #demo .demo,
+  html.vertical #cohort .cohort { grid-template-columns: 1fr; }
+  html.vertical #demo .note-window { height: 300px; }
+  html.vertical #numbers .numbers { grid-template-columns: 1fr 1fr; }
+  html.vertical #numbers .number .label { font-size: 16px; line-height: 22px; }
+  html.vertical #numbers .number .note { font-size: 15px; line-height: 20px; }
+  html.vertical #outro { gap: 64px; }
+  html.vertical #outro .brand { font-size: 200px; line-height: 200px; }
+  html.vertical #outro .cta-row { flex-direction: column; gap: 40px; }
+  html.vertical #outro .button-primary { height: 108px; padding: 0 56px; font-size: 46px; }
+  html.vertical #outro .url { font-size: 44px; }
+  html.vertical #outro .caption { font-size: 30px; line-height: 38px; }
+  html.vertical #cursor { width: 60px; height: 60px; }
+</style>
+</head>
+<body>
+<div id="stage" class="landing">
+  <section class="scene" id="s1">
+    <div class="layer" id="texture"></div>
+    <h1 class="layer" id="hook"></h1>
+  </section>
+
+  <div class="layer" id="nav"></div>
+
+  <section class="scene" id="s2"><div class="layer" id="hero"></div></section>
+
+  <section class="scene" id="s3">
+    <div class="layer vhead" id="h3"><h2>See it run</h2><p>Structured, coded, and traceable to the words it came from.</p></div>
+    <div class="layer zoom" id="demo"><div class="demo"></div></div>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="layer vhead" id="h4"><h2>The discharge cohort</h2><p>A readmission risk score that shows its working.</p></div>
+    <div class="layer zoom" id="cohort"><div class="cohort"></div></div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="layer vhead" id="h5"><h2>What it can and cannot do yet</h2><p>The measurements — including the ones that fail.</p></div>
+    <div class="layer zoom" id="numbers"></div>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="layer" id="outro">
+      <div class="brand">Sihha</div>
+      <div class="cta-row"><span id="cta"></span><span class="url">sihha-sooty.vercel.app</span></div>
+      <span class="caption">Academic project · not for clinical use</span>
+    </div>
+  </section>
+
+  <svg class="layer" id="cursor" viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M6 4 L6 32 L13.5 25 L18.5 36 L23 34 L18 23.5 L28 23.5 Z" fill="#18181b" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" />
+  </svg>
+</div>
+
+<script>
+// ---- timing: 96 BPM, every scene boundary on a beat -----------------------
+const BEAT = 60 / 96;
+const SCENES = [["s1", 0, 6], ["s2", 6, 11], ["s3", 11, 19], ["s4", 19, 26], ["s5", 26, 33], ["s6", 33, 38.4]]
+  .map(([id, a, b]) => ({ id, start: a * BEAT, end: b * BEAT }));
+window.DURATION = 38.4 * BEAT; // 24.0 s
+
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const prog = (t, t0, dur) => clamp((t - t0) / dur);
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+// Fade + rise in, fade out: the only entrance in the film.
+function enter(el, t, t0, dur = 0.35, rise = 18) {
+  const p = easeOut(prog(t, t0, dur));
+  el.style.opacity = p;
+  el.style.translate = `0 ${(1 - p) * rise}px`;
+  return p;
+}
+
+// ---- setup: the live site's markup, handed in by the renderer --------------
+window.setup = (parts, doc, format = "landscape") => {
+  const vertical = format === "vertical";
+  document.documentElement.classList.toggle("vertical", vertical);
+  const W = vertical ? 1080 : 1920;
+  const H = vertical ? 1920 : 1080;
+  // Where the cursor enters from, and where its tip sits inside its box.
+  window.FROM = [W * 0.8, H * 0.92];
+  window.TIP = vertical ? [9, 6] : [6, 4];
+
+  // Hook texture: the demo note itself, as the wall of prose.
+  $("#texture").innerHTML = `<p class="note">${doc.text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`;
+  $("#hook").innerHTML = '<span class="band">' + "The most useful facts in a hospital are written in paragraphs."
+    .split(" ").map((w) => `<span class="w">${w}</span>`).join(" ") + "</span>";
+
+  $("#nav").innerHTML = parts.nav;
+  $("#hero").innerHTML = parts.heroCaption + parts.heroTitle + parts.heroTechnical;
+  $("#hero h1").innerHTML = $("#hero h1").textContent.split(" ").map((w) => `<span class="w">${w}</span>`).join(" ");
+
+  $("#demo .demo").innerHTML = parts.demoNote + parts.demoRecord;
+  $("#cohort .cohort").innerHTML = parts.cohortTable + parts.cohortDetail;
+  $("#numbers").innerHTML = parts.numbers;
+  $("#cta").innerHTML = parts.buttonPrimary;
+
+  // The cohort starts unselected; the cursor selects it.
+  $$("#cohort tbody tr").forEach((tr) => tr.classList.remove("selected"));
+
+  // Give the note a window of its own, and pan it to the end so the history
+  // and past medical history — where the conditions are — fill it.
+  const note = $("#demo .note");
+  const win = document.createElement("div");
+  win.className = "note-window";
+  note.replaceWith(win);
+  win.appendChild(note);
+  window.PAN = Math.max(0, note.offsetHeight - win.clientHeight);
+
+  const place = (id, top, scale, left) => {
+    const el = $(id);
+    el.style.top = `${Math.round(top)}px`;
+    el.style.transform = `scale(${scale})`;
+    if (left !== undefined) el.style.left = `${Math.round(left)}px`;
+  };
+
+  if (!vertical) {
+    place("#demo", 262, 1.3);
+    place("#cohort", 262, 1.3);
+    place("#numbers", 548, 1.3);
+    $("#h3").style.top = $("#h4").style.top = "96px";
+    $("#h5").style.top = "344px"; // the evidence group sits centred, not top-heavy
+  } else {
+    // Measure, then stack each head above its component, fitting the frame.
+    const NAV = 84, GAP = 56, FOOT = 1920 - 56;
+    for (const [head, body] of [["#h3", "#demo"], ["#h4", "#cohort"]]) {
+      $(head).style.top = `${NAV + 96}px`;
+      const top = NAV + 96 + $(head).offsetHeight + GAP;
+      const natural = $(body).offsetHeight;
+      const scale = Math.min(1.5, (FOOT - top) / natural);
+      place(body, top, scale, (1080 - 624 * scale) / 2);
+    }
+    // The evidence group, centred in the space under the nav.
+    const tiles = $("#numbers").offsetHeight * 1.5;
+    const group = $("#h5").offsetHeight + 72 + tiles;
+    const top = NAV + (1920 - NAV - group) / 2;
+    $("#h5").style.top = `${Math.round(top)}px`;
+    place("#numbers", top + $("#h5").offsetHeight + 72, 1.5, 72);
+    // Hook and hero, centred.
+    $("#hook").style.top = `${Math.round((1920 - $("#hook").offsetHeight) / 2)}px`;
+    $("#hero").style.top = `${Math.round((1920 - $("#hero").offsetHeight) / 2 + 20)}px`;
+  }
+  const scaleOf = (id) => $(id).style.transform;
+  return { format, pan: window.PAN, marks: $$("#demo mark").length,
+           demo: scaleOf("#demo"), cohort: scaleOf("#cohort"), numbers: scaleOf("#numbers") };
+};
+
+// Cursor targets, in stage pixels, measured once layout exists.
+function centre(el, dx = 0, dy = 0) {
+  const r = el.getBoundingClientRect();
+  return [r.left + r.width * 0.35 + dx, r.top + r.height / 2 + dy];
+}
+
+// ---- one frame, as a pure function of time ---------------------------------
+window.renderAt = (t) => {
+  const [c1, c2, c3, c4, c5, c6] = SCENES;
+  for (const sc of SCENES) $("#" + sc.id).style.visibility = t >= sc.start - 0.01 && t < sc.end + 0.01 ? "visible" : "hidden";
+
+  // 1. Hook
+  {
+    const u = t - c1.start;
+    $("#texture").style.translate = `0 ${40 - u * 34}px`;
+    $("#texture").style.opacity = 0.11 * easeOut(prog(u, 0, 0.6));
+    $$("#hook .w").forEach((w, i) => enter(w, u, 0.05 + i * 0.035, 0.3, 14));
+    $("#hook .band").style.background = `color-mix(in srgb, var(--color-canvas) ${easeOut(prog(u, 0, 0.3)) * 100}%, transparent)`;
+    $("#hook").style.opacity = 1 - prog(t, c1.end - 0.25, 0.25);
+    $("#texture").style.opacity = Number($("#texture").style.opacity) * (1 - prog(t, c1.end - 0.25, 0.25));
+  }
+
+  // Nav: the site's own chrome, from the reveal to the end.
+  enter($("#nav"), t, c2.start, 0.35, -12);
+
+  // 2. Reveal
+  {
+    const u = t - c2.start;
+    const hero = $("#hero");
+    enter($("#hero .caption"), u, 0.1, 0.35, 12);
+    $$("#hero h1 .w").forEach((w, i) => enter(w, u, 0.25 + i * 0.04, 0.32, 16));
+    enter($("#hero .hero-technical"), u, 1.0, 0.5, 10);
+    hero.style.opacity = 1 - prog(t, c2.end - 0.25, 0.25);
+  }
+
+  // 3. See it run
+  {
+    const u = t - c3.start;
+    enter($("#h3"), u, 0.0, 0.35);
+    enter($("#demo"), u, 0.08, 0.4, 20);
+    const phis = $$("#demo mark.phi");
+    phis.forEach((m, i) => {
+      const a = prog(u, BEAT + i * BEAT / 8, 0.1);
+      m.style.setProperty("text-decoration-color", `color-mix(in srgb, var(--color-entity-redacted) ${a * 100}%, transparent)`, "important");
+    });
+    const pan = easeInOut(prog(u, 3 * BEAT, BEAT));
+    $("#demo .note").style.transform = `translateY(${-pan * window.PAN}px)`;
+    const conditions = $$("#demo mark.condition");
+    const rows = $$("#demo .demo-entities li");
+    conditions.forEach((m, i) => {
+      const at = 4 * BEAT + i * BEAT / 2;
+      const a = prog(u, at, 0.12);
+      m.style.setProperty("text-decoration-color", `color-mix(in srgb, var(--color-entity-condition) ${a * 100}%, transparent)`, "important");
+      if (rows[i]) enter(rows[i], u, at, 0.3, 10);
+    });
+    const out = 1 - prog(t, c3.end - 0.25, 0.25);
+    $("#h3").style.opacity *= out;
+    $("#demo").style.opacity *= out;
+  }
+
+  // 4. The cohort
+  let cursorAt = null, cursorPress = 0, cursorOpacity = 0;
+  {
+    const u = t - c4.start;
+    enter($("#h4"), u, 0.0, 0.35);
+    enter($("#cohort .cohort-table"), u, 0.08, 0.4, 20);
+    $$("#cohort tbody tr").forEach((tr, i) => enter(tr, u, 0.3 + i * BEAT / 8, 0.25, 8));
+    const clickAt = 3 * BEAT;
+    const row = $("#cohort tbody tr");
+    row.classList.toggle("selected", u >= clickAt);
+    const detail = $("#cohort .cohort-detail");
+    const shown = u >= clickAt ? enter(detail, u, clickAt + 0.06, 0.35, 12) : 0;
+    detail.style.opacity = shown;
+    $$("#cohort .shap li").forEach((li, i) => enter(li, u, clickAt + BEAT + i * BEAT / 4, 0.3, 6));
+    const out = 1 - prog(t, c4.end - 0.25, 0.25);
+    for (const el of [$("#h4"), $("#cohort .cohort-table"), detail]) el.style.opacity *= out;
+
+    if (u >= 0.9 && u < c4.end - c4.start) {
+      const target = centre(row.querySelector("td"), 10, 0);
+      const from = window.FROM;
+      const m = easeInOut(prog(u, 1.0, clickAt - 1.0 - 0.05));
+      cursorAt = [from[0] + (target[0] - from[0]) * m, from[1] + (target[1] - from[1]) * m];
+      cursorPress = u >= clickAt && u < clickAt + 0.12 ? 1 : 0;
+      cursorOpacity = easeOut(prog(u, 0.9, 0.25)) * (1 - prog(u, clickAt + 0.9, 0.3));
+    }
+  }
+
+  // 5. The honest beat
+  {
+    const u = t - c5.start;
+    enter($("#h5"), u, 0.0, 0.35);
+    const tiles = $$("#numbers .number");
+    enter($("#numbers"), u, 0.05, 0.3, 0);
+    tiles.forEach((tile, i) => enter(tile, u, BEAT + i * BEAT / 2, 0.35, 14));
+    const dim = easeInOut(prog(u, 4 * BEAT, 0.45));
+    tiles.forEach((tile, i) => {
+      if (i !== 2) tile.style.opacity = Number(tile.style.opacity) * (1 - 0.72 * dim);
+    });
+    const out = 1 - prog(t, c5.end - 0.25, 0.25);
+    $("#h5").style.opacity *= out;
+    $("#numbers").style.opacity *= out;
+  }
+
+  // 6. Outro
+  {
+    const u = t - c6.start;
+    enter($("#outro .brand"), u, 0.1, 0.4, 16);
+    enter($("#outro .cta-row"), u, 0.35, 0.4, 12);
+    enter($("#outro .caption"), u, 0.6, 0.4, 8);
+    $("#nav").style.opacity = String(Number($("#nav").style.opacity) * (1 - prog(t, c6.start - 0.25, 0.25)));
+    const button = $("#cta .button-primary");
+    const pressAt = 2 * BEAT;
+    const pressed = u >= pressAt && u < pressAt + 0.16;
+    button.style.background = pressed ? "var(--color-accent-pressed)" : u >= pressAt - 0.25 && u < pressAt + 0.7 ? "var(--color-accent-hover)" : "";
+    if (u >= 0.7) {
+      const target = centre(button, 30, 8);
+      const from = window.FROM;
+      const m = easeInOut(prog(u, 0.75, pressAt - 0.8));
+      cursorAt = [from[0] + (target[0] - from[0]) * m, from[1] + (target[1] - from[1]) * m];
+      cursorPress = pressed ? 1 : 0;
+      cursorOpacity = easeOut(prog(u, 0.7, 0.25)) * (1 - prog(u, pressAt + 0.8, 0.3));
+    }
+  }
+
+  const cursor = $("#cursor");
+  cursor.style.opacity = cursorAt ? cursorOpacity : 0;
+  if (cursorAt) cursor.style.transform = `translate(${cursorAt[0] - window.TIP[0]}px, ${cursorAt[1] - window.TIP[1]}px) scale(${cursorPress ? 0.86 : 1})`;
+};
+</script>
+</body>
+</html>
