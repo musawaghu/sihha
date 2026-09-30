@@ -19,10 +19,14 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
-    "python-multipart>=0.0.12",
+    # 0.0.31: releases before it carry form-parsing DoS and path-traversal
+    # advisories (CVE-2024-53981, CVE-2026-24486, CVE-2026-53540 and others).
+    "python-multipart>=0.0.31",
 
     # Ingestion
-    "pypdf>=5.1",
+    # 6.16.1: every earlier release has crafted-PDF advisories (infinite loops,
+    # memory exhaustion), and ingest parses PDFs it did not produce.
+    "pypdf>=6.16.1",
 
     # Model inference (OpenAI-compatible HTTP; no SDK)
     "httpx>=0.28",
@@ -30,6 +34,10 @@ dependencies = [
     # De-identification
     "presidio-analyzer>=2.2",
     "presidio-anonymizer>=2.2",
+    # Pinned: de-ID results depend on the spaCy model, and every published figure
+    # was measured on spacy 3.7.5 + en_core_web_lg 3.7.1. spaCy 3.8 changes what
+    # the NER tags. Unpin only together with a re-baselined de-ID eval.
+    "spacy==3.7.5",
 
     # Storage
     "sqlalchemy>=2.0",
@@ -38,7 +46,8 @@ dependencies = [
     # ML + explainability
     "scikit-learn>=1.5",
     "pandas>=2.2",
-    "numpy>=1.26,<2.2",
+    # <2: spaCy 3.7's compiled wheels break on numpy 2.
+    "numpy>=1.26,<2",
     "shap>=0.46",
 
     # Observability
@@ -53,7 +62,8 @@ gcp = [
     "google-cloud-bigquery>=3.27",
 ]
 dev = [
-    "pytest>=8.3",
+    # 9.0.3 fixes CVE-2025-71176 (predictable /tmp/pytest-of-{user} directories).
+    "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",

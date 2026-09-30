@@ -43,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from sihha.coding.lookup import CodeIndex  # noqa: E402
+from sihha.config import Settings  # noqa: E402
 from sihha.domain import PHICategory  # noqa: E402
 from sihha.pipeline.stages.deid import Deidentifier  # noqa: E402
 
@@ -220,7 +221,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, default=Path("data/synthetic/corpus.jsonl"))
     parser.add_argument("--limit", type=int, default=None, help="evaluate first N documents")
-    parser.add_argument("--gate", type=float, default=0.99)
+    parser.add_argument("--gate", type=float, default=None, help="overrides the settings gate")
     parser.add_argument("--index", type=Path, default=Path("data/vocab/codes.sqlite"))
     args = parser.parse_args()
 
@@ -238,7 +239,8 @@ def main() -> int:
     scores, latency, false_positives, total_predicted, docs = evaluate(
         args.corpus, args.limit, drug_names
     )
-    passed = report(scores, args.gate)
+    gate = args.gate if args.gate is not None else Settings().deid_recall_gate
+    passed = report(scores, gate)
 
     print(f"\nDocuments:          {docs}")
     print(f"Mean latency:       {latency * 1000:.0f} ms/doc")
@@ -252,9 +254,9 @@ def main() -> int:
     print("\nNOTE: synthetic recall is a development signal. n2c2 is the benchmark.")
 
     if not passed:
-        print(f"\nFAIL: one or more categories below the {args.gate} recall gate.")
+        print(f"\nFAIL: one or more categories below the {gate} recall gate.")
         return 1
-    print(f"\nPASS: all categories meet the {args.gate} recall gate.")
+    print(f"\nPASS: all categories meet the {gate} recall gate.")
     return 0
 
 

@@ -80,8 +80,6 @@ CATEGORICAL_FEATURES = (
 # and metformin carry the signal, with `change` and `diabetesMed` summarising
 # the rest.
 
-FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
-
 
 @dataclass(frozen=True)
 class Dataset:

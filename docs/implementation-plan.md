@@ -183,7 +183,7 @@ they are what decides whether the synthetic scores mean anything. Step 7 follows
 
 Thin client over an OpenAI-compatible endpoint. No framework.
 
-- `MedGemmaClient.complete_json(prompt, schema)` — retry on malformed JSON, token budget.
+- `MedGemmaClient.complete_json(system, user, schema)` — retry on malformed JSON, token budget.
 - `Settings` gains `llm_endpoint`, `llm_model`, `llm_temperature` (0.0 — extraction must be
   reproducible for the auditability NFR).
 
@@ -208,7 +208,7 @@ read. Running locally is ruled out for now.
 
 Detection is unchanged. Only the redactor's output changes.
 
-`_surrogate()` emits `[MRN_a1b2c3d4]`. MedGemma has never seen that format — it is
+`_surrogate()` used to emit `[MRN_a1b2c3d4]`. MedGemma has never seen that format — it is
 out-of-distribution input at the point the model has to perform. Replace with consistent
 realistic fakes, reusing `SurrogateGenerator` (`synth/surrogates.py`), seeded from the
 existing `sha256(salt:category:value)` so a patient keeps one fake name across documents.
@@ -247,11 +247,12 @@ entity text → search code descriptions → top-5 candidates → model selects 
 
 - `lookup.py` — index ICD-10-CM (CMS) and RxNorm (NLM) descriptions with SQLite FTS5 or
   `rapidfuzz`. No vector store. Same free downloads already needed for validation.
-- `validate.py` — confirm the selection exists and is well-formed.
+- Validation — no separate `validate.py`: `CodeAssigner` in `assign.py` accepts a selection
+  only if it is one of the candidates offered, so it exists by construction.
 - Only 3-character ICD-10 categories (`I50`) are needed for risk features — ~1,600 candidates
   rather than ~70,000. Full specificity is a billing-vertical concern.
-- Write `eval/verify_codes.py`, which `clinical.py` cites as "the authority" but which does
-  not exist; the codes in `clinical.py` are currently unverified.
+- `eval/verify_codes.py`, which `clinical.py` cites as "the authority", checks the synthetic
+  gold codes against the index — 30/30 verified.
 
 Expected weak point is abbreviations — "CHF" will not lexically match "Heart failure,
 unspecified". Escalate only on measurement: normalise the mention first (free, already in
@@ -318,8 +319,8 @@ outcomes, and the reason to revisit it later.
 Stays classical rather than asking the SLM for a score: SHAP needs named feature dimensions,
 and a generative score is neither calibrated nor attributable.
 
-Fix while here: `readmission_auc_gate` is missing from the `_unit_interval` validator in
-`config.py` — the only gate not range-checked.
+`readmission_auc_gate` is now range-checked by the `_unit_interval` validator in `config.py`,
+like the other gates.
 
 ### 7. API and dashboard
 

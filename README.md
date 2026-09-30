@@ -83,6 +83,8 @@ Presidio pulls spaCy in transitively for its NER recognizers.
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -e ".[dev]"
+# The spaCy model the de-ID figures were measured with (matches spacy==3.7.5):
+pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.7.1/en_core_web_lg-3.7.1-py3-none-any.whl
 ```
 
 Code assignment needs a local index built from two free downloads — the CMS
