@@ -96,7 +96,7 @@
 .shap { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .shap li {
   position: relative;
-  height: 32px;
+  min-height: 44px; /* Design.md's list row; a name plus its value is 36px of text */
   display: flex;
   align-items: center;
   gap: var(--space-3);

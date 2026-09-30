@@ -12,8 +12,8 @@ a lawyer's review of those licences.
 |---|---|
 | De-identification | **Gate met** — 1.000 span recall on synthetic, all 18 categories, 72 ms/doc. Category recall 0.975. Over-redactions 1.5% of predictions, down from 4.4%. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
-| Steps 1, 3, 4, 5 | **Built and scored against the real model** on 20 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
-| Extraction quality | On **20 synthetic notes** — too small a sample for three decimals, see below. Medications F1 **0.929** (P 1.000, R 0.868), assertion 1.000, code 0.989. Conditions F1 **0.699** (P 0.986, R 0.542), assertion 0.741, code 0.804. One extraction failure; median 17.0 s/note |
+| Steps 1, 3, 4, 5 | **Built and scored against the real model** on all 200 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
+| Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s. Full report: `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
@@ -21,24 +21,28 @@ a lawyer's review of those licences.
 
 ## Recall: three causes, two fixed
 
-20 synthetic notes, MedGemma 1.5 4B Q8, temperature 0, on an L4. Rerunning gives identical
-scores, so every effect below is deterministic, not sampling noise.
+MedGemma 1.5 4B Q8, temperature 0, on an L4. The first four rows are 20 synthetic notes; the
+last is the same pipeline across all 200. Rerunning gives identical scores, so every effect
+below is deterministic, not sampling noise.
 
 | | Medications | Conditions | Notes that failed |
 |---|---|---|---|
-| First run | 0.830 | 0.605 | 3 |
-| + 8192-token budget, sectioned prompt | 0.893 | 0.685 | 1 |
-| + de-ID drug guard | 0.961 | 0.702 | 0 |
-| + place rule, paragraph clamp, category fix | **0.929** | **0.699** | 1 |
+| First run | 0.830 | 0.605 | 3 of 20 |
+| + 8192-token budget, sectioned prompt | 0.893 | 0.685 | 1 of 20 |
+| + de-ID drug guard | 0.961 | 0.702 | 0 of 20 |
+| + place rule, paragraph clamp, category fix | 0.929 | 0.699 | 1 of 20 |
+| Same pipeline, all 200 notes | **0.948** | **0.716** | 5 of 200 |
 
-**Read that last row as noise, not a regression.** The de-ID fixes changed the redacted
+**Read the 0.929 row as noise, not a regression.** The de-ID fixes changed the redacted
 text, so the model's input changed, and one note went long again and scored zero. A note
 carries about five medications — roughly five points of recall out of 106 mentions — so a
 single failure moves medication F1 by about four points. Every delta in this table sits
 inside that band. The direction of the first three rows is trustworthy because each had a
 mechanism behind it (failures 3 → 1 → 0); no individual figure is trustworthy to three
-decimals. **Twenty notes is too small.** The corpus holds 200, and a run across all of them
-costs about an hour of VM time; do that before quoting a number anywhere that matters.
+decimals. **Twenty notes was too small; the last row is the figure to quote.** Across 200
+notes a single failure moves medication F1 by well under a point. Both scores came out
+slightly higher than on the 20 — the first 20 notes were a little harder than the corpus, not
+evidence that anything improved.
 
 1. **Output truncation was losing whole notes — fixed.** Three of 20 notes ran past the
    4096-token budget; the client rejects truncated JSON, so those notes scored zero. They
@@ -61,7 +65,12 @@ costs about an hour of VM time; do that before quoting a number anywhere that ma
    counting (211, not 264) does not close the gap. Assertion accuracy 0.736 points the same
    way: past medical history is where it both misses items and mislabels them `present`
    instead of `historical`. Walking the model through the note section by section bought
-   +0.08; the next lever is a second pass dedicated to conditions.
+   +0.08; the next lever is a second pass dedicated to conditions. The 200-note run shows the
+   same shape — recall 0.563 against precision 0.985, assertion 0.776.
+
+The 200-note run also surfaced two small precision leaks the 20 hid: condition names listed
+as medications (`chronic obstructive pulmonary disease`, medication precision 0.978), and
+town names scored as conditions (`Revere`, `Somerville`). Neither is diagnosed yet.
 
 ## Compute: GPU quota, and the VM that works around it
 
@@ -99,73 +108,70 @@ SIHHA_LLM_ENDPOINT=http://localhost:11434/v1 SIHHA_LLM_MODEL=sihha-medgemma \
 ```
 
 About **$0.71/hour, billed while the VM runs whether or not it is busy** — the opposite of
-Cloud Run's scale to zero. Stop the VM when done; `--max-run-duration=3h` is a backstop, not
-a plan. Ollama binds to loopback on the VM and the SSH tunnel keeps it there, so the
+Cloud Run's scale to zero. Delete the VM when done; `--max-run-duration=3h` is a backstop,
+not a plan. Ollama binds to loopback on the VM and the SSH tunnel keeps it there, so the
 endpoint is never public and the client's endpoint gate still passes.
 
 `deploy/medgemma/deploy.sh` stays as written, for when the Cloud Run quota lands.
 
+### Between runs: a snapshot, not a VM
+
+There is no VM between runs. Even stopped, its 100 GB `pd-balanced` disk bills about
+**$10/month**; the snapshot `sihha-medgemma-py311` holds the same contents in 19 GB for under
+$1/month. It carries the CUDA image, Ollama with `sihha-medgemma` built, and `~/sihha/.venv`
+— Python 3.11 with the de-ID stack pinned to the measured versions (presidio 2.2.364,
+spacy 3.7.5, en_core_web_lg 3.7.1, phonenumbers 9.0.36). Ubuntu 22.04's own Python is 3.10,
+too old for this project. Restoring takes about two minutes:
+
+```bash
+gcloud compute instances create sihha-medgemma-vm --zone us-central1-b \
+    --machine-type g2-standard-4 --accelerator type=nvidia-l4,count=1 \
+    --create-disk=boot=yes,auto-delete=yes,name=sihha-medgemma-vm,source-snapshot=sihha-medgemma-py311,size=100GB,type=pd-balanced \
+    --maintenance-policy TERMINATE --max-run-duration=3h --instance-termination-action=STOP \
+    --metadata install-nvidia-driver=True
+```
+
+**L4s run out by zone.** On 2026-09-29 `us-central1-a` refused twice with `STOCKOUT` while
+`us-central1-b` had capacity. The project holds one L4 of quota in each of us-central1,
+us-east1, us-east4, us-west1 and us-west4, so on a stockout try the next zone. A snapshot
+restores into any of them; a stopped VM can only restart where it is.
+
+**Running an eval unattended**, as the 200-note run was: copy the code over fresh (the
+snapshot's copy is from `75eea6a`), confirm `eval/deid_eval.py` on the VM reproduces 1.000
+span recall and 85 over-redactions — if it does not, the environment differs and the run is
+not comparable — then launch detached so it survives a closed laptop:
+
+```bash
+tar --force-local -czf run.tgz src eval data/synthetic/corpus.jsonl data/vocab/codes.sqlite
+gcloud compute scp run.tgz sihha-medgemma-vm:run.tgz --zone us-central1-b  # pscp rejects ~/
+# on the VM, after untarring into ~/sihha:
+setsid nohup sh -c 'cd ~/sihha && SIHHA_LLM_ENDPOINT=http://localhost:11434/v1 \
+    SIHHA_LLM_MODEL=sihha-medgemma .venv/bin/python eval/extraction_eval.py --limit 200 \
+    > report.txt 2>&1; touch DONE; sleep 600; sudo shutdown -h now' </dev/null >/dev/null 2>&1 &
+```
+
+The ten minutes between `DONE` and `shutdown` are for copying `report.txt` off while the VM is
+still up — restarting it later risks a stockout. The launching SSH call may not return on
+Windows; the run is detached and survives it being killed.
+
 ## Next session
 
-**1. The 200-note extraction eval.** The corpus holds 200 and every published figure so far
-comes from 20, where a single truncated note moves medication F1 by about four points. The
-landing page quotes 0.93 and 0.70; those numbers are now public and deserve a real sample.
-About 90 minutes of VM time, ~$1.10, from the measured 17.0 s median plus the slow tail.
+The 200-note run, the snapshot-and-delete, and the Formspree check (a live submission
+arrived on 2026-09-23) are done.
 
-Run it **on the VM**, not through the SSH tunnel, so it survives a closed laptop:
+**1. Independent gold data: working towards PhysioNet, waiting on n2c2.** De-ID's 1.000 and
+conditions' 0.72 are both scored against a generator written alongside the pipeline; only
+human-annotated notes can check them. A request to the n2c2 portal on 2026-09-29 found it
+still closed, so n2c2 and i2b2 wait for it to reopen. Meanwhile PhysioNet credentialing —
+not yet started — unlocks stand-ins for the de-ID and condition benchmarks. Both routes are
+under Access prerequisites.
 
-```bash
-gcloud compute instances start sihha-medgemma-vm --zone us-central1-a
-gcloud compute scp --recurse src eval data/synthetic/corpus.jsonl data/vocab/codes.sqlite \
-    sihha-medgemma-vm:~/sihha --zone us-central1-a
-# Pin the versions this repo was measured with -- a different Presidio changes
-# de-identification, and the run stops being comparable to everything above.
-#   presidio 2.2.364 · spacy 3.7.5 · en_core_web_lg 3.7.1
-# Ubuntu 22.04 ships Python 3.10 and this project needs >=3.11; check first.
-gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
-    'cd ~/sihha && nohup sh -c "python eval/extraction_eval.py --limit 200 > report.txt 2>&1;
-     sudo shutdown -h now" &'
-```
-
-Chaining `shutdown` onto the end is what makes it safe to walk away: the instance stops
-itself when the eval finishes, so billing ends whether it took 80 minutes or 130.
-`--max-run-duration=3h` stays as the second net. The boot disk survives, so start the
-instance the next day, copy `report.txt` off, and stop it again.
-
-**2. Then snapshot the disk and delete the VM.** A stopped instance costs nothing, but its
-100 GB `pd-balanced` boot disk bills at about **$0.10/GB/month — roughly $10/month** whether
-or not anything runs. (An earlier note in this repo said ~$1/month. That was wrong by a
-factor of ten; `pd-standard` is $0.04/GB and this disk is not that.) It holds the CUDA image
-and MedGemma's 5 GB, which is what makes a restart two minutes rather than fifteen — worth
-keeping while the eval is pending, not worth $120 a year afterwards.
-
-```bash
-gcloud compute snapshots create sihha-medgemma-ready \
-    --source-disk sihha-medgemma-vm --source-disk-zone us-central1-a
-gcloud compute instances delete sihha-medgemma-vm --zone us-central1-a   # removes the disk
-```
-
-A snapshot stores only used blocks at roughly a quarter of the rate, so the same contents
-cost well under $1/month and restore in a few minutes:
-
-```bash
-gcloud compute disks create sihha-medgemma-vm --source-snapshot sihha-medgemma-ready \
-    --zone us-central1-a --type pd-balanced
-# then recreate the instance with that disk, per the create command above
-```
-
-Rebuilding from scratch instead is about fifteen minutes and is fully described by
-`deploy/medgemma/` plus the create command above, so deleting outright is also defensible.
-
-**3. Confirm the Formspree form.** A new form holds its first submission until the owner
-confirms by email. Until that is done, every sign-up silently goes nowhere.
-
-**4. Demand check.** The post is drafted and the landing page is live at
+**2. Demand check.** The post is drafted and the landing page is live at
 `sihha-sooty.vercel.app`. A custom domain (~$12/yr) is worth buying before posting — a
 random Vercel subdomain is noticed by exactly the audience being courted. Free-tier
-Formspree caps at 50 submissions a month.
+Formspree caps at 50 submissions a month and fails silently past it.
 
-**5. Condition recall**, the one gate still failing at 0.70 against 0.85. Do not tune it
+**3. Condition recall**, the one gate still failing at 0.72 against 0.85. Do not tune it
 further against synthetic data; the next honest signal is i2b2 2010.
 
 ## Order of work
@@ -328,17 +334,35 @@ score with SHAP attributions, the review queue, and a "flag as incorrect" contro
 
 ## Access prerequisites
 
-The n2c2 request takes days to weeks, so send it now. The rest are immediate downloads.
+n2c2 and PhysioNet each take days to weeks once started. The rest are immediate downloads.
 
-1. **Harvard DBMI** — n2c2 2014 (PHI gold), i2b2 2010 (conditions), n2c2 2011 (UPMC
-   radiology reports) and n2c2 2018 (medications), with i2b2 2009 as the medication fallback.
-   **Request all of them together**; same portal, same queue. The portal was reported
-   unavailable with registration closed from late July 2026 — check before relying on it.
-2. **Indiana University chest X-ray reports** — free from NLM Open-i, no account. Do not share
+1. **Harvard DBMI — waiting for the portal to reopen.** n2c2 2014 (PHI gold), i2b2 2010
+   (conditions), n2c2 2011 (UPMC radiology reports) and n2c2 2018 (medications), with i2b2
+   2009 as the medication fallback. **Request all of them together**; same portal, same
+   queue. A request on 2026-09-29 found it closed: "Temporarily Unavailable", registration
+   shut since at least 28 July, no reopening date, and the legacy i2b2.org portal erroring.
+   Check it periodically; n2c2 stays the benchmark reviewers will ask about.
+2. **PhysioNet — working towards credentialing, not yet started.** A CITI "Data or
+   Specimens Only Research" course, then an application that names a reference; approval
+   takes days to weeks. One credential covers two stand-ins for the closed portal, each
+   under its own DUA:
+   - *Deidentified Medical Text* — 2,434 MIMIC-II nursing notes, PHI marked by three or more
+     human reviewers. Stands in for n2c2 2014. Nursing notes, not discharge summaries, and
+     its PHI categories do not map one-to-one onto our 18.
+   - *ShARe/CLEF eHealth 2013* and *2014 Task 2* — disorder mention spans on MIMIC-II notes
+     with SNOMED CT codes, plus negation, uncertainty and historical attributes. Stands in
+     for i2b2 2010, and scores assertion status too.
+
+   Nothing on PhysioNet replaces n2c2 2018's human medication gold, so medications wait for
+   n2c2. The notes may not be shared or sent to a third-party model API; self-hosted
+   MedGemma in our own project is the intended setup, but confirm it against PhysioNet's
+   guidance on LLM use before the first run. This does not undo the MIMIC-IV deferral below
+   — the credential is for these two gold corpora.
+3. **Indiana University chest X-ray reports** — free from NLM Open-i, no account. Do not share
    outside the research group; credit the National Library of Medicine.
-3. **UCI Diabetes 130-US Hospitals** — free download, no account. CC BY 4.0.
+4. **UCI Diabetes 130-US Hospitals** — free download, no account. CC BY 4.0.
 
-4. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
+5. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
 
 MIMIC-IV is deferred (see Decisions).
 
@@ -352,6 +376,9 @@ MIMIC-IV is deferred (see Decisions).
 - **Public demos serve synthetic data only.** n2c2 access is per user under a signed DUA, and
   the Indiana reports may not leave the research group; views over either require
   authentication.
+- **Only synthetic eval reports are committed.** A report's worked examples quote source
+  text, so a report over n2c2, PhysioNet or Indiana notes stays in the gitignored
+  `eval/results/`, never in `docs/evals/`.
 - **Academic until a lawyer reviews the licences.** Nothing trained on n2c2 or the Indiana
   reports ships in a commercial product.
 

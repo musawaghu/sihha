@@ -1,0 +1,238 @@
+  synth-20260810-00000  21.3s
+  synth-20260810-00001  16.4s
+  synth-20260810-00002  17.5s
+  synth-20260810-00003  17.1s
+  synth-20260810-00004  15.0s
+  synth-20260810-00005  172.2s
+  synth-20260810-00006  15.1s
+  synth-20260810-00007  15.8s
+  synth-20260810-00008  17.1s
+  synth-20260810-00009  19.8s
+  synth-20260810-00010  12.0s
+  synth-20260810-00011  17.8s
+  synth-20260810-00012  17.0s
+  synth-20260810-00013  16.6s
+  synth-20260810-00014  13.9s
+  synth-20260810-00015  17.6s
+  synth-20260810-00016  16.7s
+  synth-20260810-00017  18.2s
+  synth-20260810-00018  18.7s
+  synth-20260810-00019  18.3s
+  synth-20260810-00020  16.2s
+  synth-20260810-00021  13.6s
+  synth-20260810-00022  19.3s
+  synth-20260810-00023  17.4s
+  synth-20260810-00024  20.7s
+  synth-20260810-00025  17.5s
+  synth-20260810-00026  16.1s
+  synth-20260810-00027  12.6s
+  synth-20260810-00028  17.8s
+  synth-20260810-00029  19.3s
+  synth-20260810-00030  15.2s
+  synth-20260810-00031  20.2s
+  synth-20260810-00032  18.7s
+  synth-20260810-00033  18.9s
+  synth-20260810-00034  17.7s
+  synth-20260810-00035  16.0s
+  synth-20260810-00036  16.3s
+  synth-20260810-00037  17.8s
+  synth-20260810-00038  16.2s
+  synth-20260810-00039  18.2s
+  synth-20260810-00040  20.8s
+  synth-20260810-00041  16.5s
+  synth-20260810-00042  17.2s
+  synth-20260810-00043  15.0s
+  synth-20260810-00044  17.3s
+  synth-20260810-00045  22.5s
+  synth-20260810-00046  17.8s
+  synth-20260810-00047  18.6s
+  synth-20260810-00048  17.2s
+  synth-20260810-00049  17.3s
+  synth-20260810-00050  21.0s
+  synth-20260810-00051  19.6s
+  synth-20260810-00052  14.7s
+  synth-20260810-00053  17.2s
+  synth-20260810-00054  15.0s
+  synth-20260810-00055  11.8s
+  synth-20260810-00056  15.4s
+  synth-20260810-00057  16.4s
+  synth-20260810-00058  19.0s
+  synth-20260810-00059  15.1s
+  synth-20260810-00060  19.6s
+  synth-20260810-00061  17.8s
+  synth-20260810-00062  15.0s
+  synth-20260810-00063  18.1s
+  synth-20260810-00064  17.7s
+  synth-20260810-00065  17.0s
+  synth-20260810-00066  19.2s
+  synth-20260810-00067  17.8s
+  synth-20260810-00068  15.3s
+  synth-20260810-00069  15.6s
+  synth-20260810-00070  14.7s
+  synth-20260810-00071  19.5s
+  synth-20260810-00072  16.8s
+  synth-20260810-00073  14.8s
+  synth-20260810-00074  18.6s
+  synth-20260810-00075  16.5s
+  synth-20260810-00076  14.7s
+  synth-20260810-00077  15.0s
+  synth-20260810-00078  18.0s
+  synth-20260810-00079  16.4s
+  synth-20260810-00080  19.3s
+  synth-20260810-00081  20.2s
+  synth-20260810-00082  17.1s
+  synth-20260810-00083  17.3s
+  synth-20260810-00084  14.7s
+  synth-20260810-00085  19.3s
+  synth-20260810-00086  17.3s
+  synth-20260810-00087  21.9s
+  synth-20260810-00088  19.6s
+  synth-20260810-00089  14.9s
+  synth-20260810-00090  16.6s
+  synth-20260810-00091  18.5s
+  synth-20260810-00092  18.4s
+  synth-20260810-00093  17.3s
+  synth-20260810-00094  15.4s
+  synth-20260810-00095  17.1s
+  synth-20260810-00096  18.1s
+  synth-20260810-00097  14.8s
+  synth-20260810-00098  18.2s
+  synth-20260810-00099  19.3s
+  synth-20260810-00100  18.9s
+  synth-20260810-00101  16.7s
+  synth-20260810-00102  19.4s
+  synth-20260810-00103  18.4s
+  synth-20260810-00104  13.8s
+  synth-20260810-00105  16.7s
+  synth-20260810-00106  18.5s
+  synth-20260810-00107  17.7s
+  synth-20260810-00108  23.2s
+  synth-20260810-00109  18.7s
+  synth-20260810-00110  17.8s
+  synth-20260810-00111  15.0s
+  synth-20260810-00112  19.3s
+  synth-20260810-00113  20.2s
+  synth-20260810-00114  16.7s
+  synth-20260810-00115  19.1s
+  synth-20260810-00116  22.4s
+  synth-20260810-00117  20.4s
+  synth-20260810-00118  21.0s
+  synth-20260810-00119  20.6s
+  synth-20260810-00120  16.0s
+  synth-20260810-00121  14.2s
+  synth-20260810-00122  15.8s
+  synth-20260810-00123  164.1s
+  synth-20260810-00124  21.6s
+  synth-20260810-00125  16.0s
+  synth-20260810-00126  171.8s
+  synth-20260810-00127  15.2s
+  synth-20260810-00128  20.3s
+  synth-20260810-00129  15.1s
+  synth-20260810-00130  19.1s
+  synth-20260810-00131  16.5s
+  synth-20260810-00132  18.5s
+  synth-20260810-00133  16.0s
+  synth-20260810-00134  22.3s
+  synth-20260810-00135  21.2s
+  synth-20260810-00136  14.6s
+  synth-20260810-00137  172.7s
+  synth-20260810-00138  17.0s
+  synth-20260810-00139  16.9s
+  synth-20260810-00140  15.8s
+  synth-20260810-00141  19.5s
+  synth-20260810-00142  19.4s
+  synth-20260810-00143  14.9s
+  synth-20260810-00144  14.9s
+  synth-20260810-00145  15.5s
+  synth-20260810-00146  20.5s
+  synth-20260810-00147  18.7s
+  synth-20260810-00148  24.1s
+  synth-20260810-00149  21.9s
+  synth-20260810-00150  17.9s
+  synth-20260810-00151  18.4s
+  synth-20260810-00152  17.7s
+  synth-20260810-00153  16.6s
+  synth-20260810-00154  14.0s
+  synth-20260810-00155  13.3s
+  synth-20260810-00156  18.8s
+  synth-20260810-00157  11.7s
+  synth-20260810-00158  171.6s
+  synth-20260810-00159  14.2s
+  synth-20260810-00160  18.7s
+  synth-20260810-00161  18.3s
+  synth-20260810-00162  16.0s
+  synth-20260810-00163  19.5s
+  synth-20260810-00164  18.4s
+  synth-20260810-00165  17.2s
+  synth-20260810-00166  18.5s
+  synth-20260810-00167  14.7s
+  synth-20260810-00168  17.3s
+  synth-20260810-00169  15.9s
+  synth-20260810-00170  17.4s
+  synth-20260810-00171  16.1s
+  synth-20260810-00172  16.3s
+  synth-20260810-00173  16.3s
+  synth-20260810-00174  17.5s
+  synth-20260810-00175  19.1s
+  synth-20260810-00176  18.1s
+  synth-20260810-00177  16.8s
+  synth-20260810-00178  19.1s
+  synth-20260810-00179  19.5s
+  synth-20260810-00180  19.9s
+  synth-20260810-00181  21.2s
+  synth-20260810-00182  17.8s
+  synth-20260810-00183  21.0s
+  synth-20260810-00184  20.6s
+  synth-20260810-00185  19.7s
+  synth-20260810-00186  17.0s
+  synth-20260810-00187  172.2s
+  synth-20260810-00188  19.1s
+  synth-20260810-00189  15.1s
+  synth-20260810-00190  14.5s
+  synth-20260810-00191  18.9s
+  synth-20260810-00192  15.3s
+  synth-20260810-00193  17.9s
+  synth-20260810-00194  20.6s
+  synth-20260810-00195  16.6s
+  synth-20260810-00196  18.6s
+  synth-20260810-00197  14.4s
+  synth-20260810-00198  16.2s
+  synth-20260810-00199  14.6s
+Type          Gold  Pred  Match      P      R     F1  Assert   Code  Ret@5
+--------------------------------------------------------------------------
+medication    1086  1020    998  0.978  0.919  0.948   0.989  0.990  1.000
+condition     2606  1488   1466  0.985  0.563  0.716   0.776  0.854  0.876  <-- BELOW GATE
+
+  medication
+    missed   'metformin'
+    missed   'albuterol'
+    missed   'amlodipine'
+    missed   'furosemide'
+    missed   'pantoprazole'
+    spurious 'chronic obstructive pulmonary disease'
+    spurious 'acute on chronic systolic heart failure'
+    spurious 'hyperlipidemia'
+    spurious 'hypothyroidism'
+    spurious '2 diabetes mellitus'
+
+  condition
+    missed   'chronic kidney disease stage 3'
+    missed   'acute kidney injury'
+    missed   'AKI'
+    missed   'hyperlipidemia'
+    missed   'acute kidney injury'
+    spurious 'reactive process'
+    spurious 'Revere'
+    spurious 'Somerville'
+    spurious 'reactive process'
+    spurious 'reactive process'
+
+Documents:        200
+Seconds per doc:  median 17.6, p95 22.4
+Lab findings:     219 (no gold; not scored)
+Review items:     {'ungrounded_summary': 239, 'uncoded': 218, 'extraction_failed': 5, 'unlocated_span': 4}
+De-identified:    yes
+
+NOTE: synthetic F1 is a development signal. n2c2 2018 and i2b2 2010 are the gate.
+
+FAIL: extraction F1 below the 0.85 gate.

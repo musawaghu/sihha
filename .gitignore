@@ -69,3 +69,6 @@ frontend/public/demo.json
 
 .vercel
 .vercel/
+
+# Launch videos from the /brag-slim skill — large binaries, and regenerable
+brag-output*/
