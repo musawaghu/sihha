@@ -23,11 +23,14 @@ from tests.fakes import FakeClient
 pytestmark = pytest.mark.filterwarnings("ignore")
 
 PHI = ["Nadia Thornbury", "6088743", "955-84-4578", "(617) 555-0143", "Emeka Villanueva"]
+# A surname-first name, checked word by word: half of it leaking is still a leak.
+SURNAME_FIRST = ["Vlarnthorpe", "Zzyrmqx"]
 
 NOTE = (
     "Patient Name: Nadia Thornbury\n"
     "MRN: 6088743\n"
     "SSN: 955-84-4578\n"
+    "Next of Kin: Vlarnthorpe, Zzyrmqx\n"
     "Phone: (617) 555-0143\n\n"
     "HOSPITAL COURSE\n"
     "Admitted with congestive heart failure. Reviewed by Dr. Emeka Villanueva.\n\n"
@@ -82,7 +85,7 @@ def test_no_original_phi_reaches_the_model(result, client):
     _ = result
     assert client.prompts, "the model was never called"
     for system, user in client.prompts:
-        for value in PHI:
+        for value in PHI + SURNAME_FIRST:
             assert value not in system and value not in user, f"{value!r} was sent to the model"
 
 
