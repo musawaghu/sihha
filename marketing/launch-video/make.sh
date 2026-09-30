@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate both launch videos from the live site, about two minutes end to end.
 #   ./make.sh            landscape and vertical
-# Needs Node 18+, Python 3 with numpy, and Chrome (set CHROME_PATH if it is not
+# Needs Node 22.12+, Python 3 with numpy, and Chrome (set CHROME_PATH if it is not
 # at the Windows default). ffmpeg comes from the ffmpeg-static package.
 set -e
 cd "$(dirname "$0")"

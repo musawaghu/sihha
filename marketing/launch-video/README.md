@@ -17,7 +17,7 @@ data, animated frame by frame. Nothing on screen is redrawn or invented.
 ./make.sh
 ```
 
-Needs Node 18+, Python 3 with numpy, and Chrome (`CHROME_PATH` if it is not at the
+Needs Node 22.12+, Python 3 with numpy, and Chrome (`CHROME_PATH` if it is not at the
 Windows default). It fetches the live site, so a new deploy changes the next render.
 
 - `extract.js` — saves the live stylesheet, `preview.json` and `cohort.json` under
