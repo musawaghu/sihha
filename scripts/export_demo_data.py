@@ -202,6 +202,10 @@ def main() -> int:
             return 2
 
     documents = [json.loads(line) for line in args.results.read_text(encoding="utf-8").splitlines()]
+    if not documents:
+        print(f"no documents in {args.results}", file=sys.stderr)
+        return 2
+
     bundle = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         # The dashboard footer states what produced the page: this system is
@@ -214,20 +218,11 @@ def main() -> int:
         "documents": documents,
         "risk": risk_section(args.data, args.seed, args.examples),
     }
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(bundle, indent=1), encoding="utf-8")
-    kb = args.out.stat().st_size / 1024
-    print(f"wrote {args.out} — {len(documents)} documents, {kb:.0f} KB")
-
     landing = {
         "generated_at": bundle["generated_at"],
         "provenance": bundle["provenance"],
         "document": preview(documents[0], args.preview_chars),
     }
-    args.preview_out.write_text(json.dumps(landing, indent=1), encoding="utf-8")
-    print(f"wrote {args.preview_out} — {args.preview_out.stat().st_size / 1024:.0f} KB")
-
     # The cohort is model output over a public dataset, so it can be served to
     # anyone. It travels separately from the documents, which stay behind the
     # sign-in that does not exist yet.
@@ -236,6 +231,17 @@ def main() -> int:
         **{k: bundle["risk"][k] for k in ("source", "auroc", "pr_auc", "positive_rate",
                                           "encounters_scored", "drivers", "cohort")},
     }
+
+    # Nothing is written until all three are built: a failure above leaves the
+    # published files as they were, never one updated and two stale.
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    kb = args.out.stat().st_size / 1024
+    print(f"wrote {args.out} — {len(documents)} documents, {kb:.0f} KB")
+
+    args.preview_out.write_text(json.dumps(landing, indent=1), encoding="utf-8")
+    print(f"wrote {args.preview_out} — {args.preview_out.stat().st_size / 1024:.0f} KB")
+
     args.cohort_out.write_text(json.dumps(cohort, indent=1), encoding="utf-8")
     print(f"wrote {args.cohort_out} — {args.cohort_out.stat().st_size / 1024:.0f} KB")
     return 0

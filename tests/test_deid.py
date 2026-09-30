@@ -268,6 +268,49 @@ def test_labelled_field_value_is_redacted_even_when_unrecognisable(deidentifier)
     assert "Vlarnthorpe" not in redacted.text
 
 
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Patient Name: Vlarnthorpe, Zzyrmqx\n", ["Vlarnthorpe", "Zzyrmqx"]),
+        ("Name: VLARNTHORPE, ZZYRMQX\n", ["VLARNTHORPE", "ZZYRMQX"]),
+        ("Attending: Brackenmoor, Qwintal MD\n", ["Brackenmoor", "Qwintal"]),
+    ],
+)
+def test_surname_first_labelled_name_is_redacted_whole(deidentifier, text, names):
+    """"Last, First" is the usual EHR header layout: the comma is inside the name."""
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    for name in names:
+        assert name not in redacted.text
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Attending Physician: Dr. Qwintal Brackenmoor, Cardiology\n", ", Cardiology\n"),
+        ("Attending: Dr. Qwintal Brackenmoor, M.D., Internal Medicine\n",
+         ", M.D., Internal Medicine\n"),
+    ],
+)
+def test_credentials_and_specialty_after_a_labelled_name_are_kept(deidentifier, text, kept):
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert "Qwintal" not in redacted.text
+    assert "Brackenmoor" not in redacted.text
+    assert redacted.text.endswith(kept)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known gap: a value on the line after its label is not read. A bare "
+    "'Patient:' heading can be followed by narrative, so taking the next line "
+    "needs its own design.",
+)
+def test_labelled_name_on_the_next_line_is_redacted(deidentifier):
+    doc = Document("a", "Patient Name:\nZzyrmqx Vlarnthorpe\n", "text", datetime(2026, 8, 10))
+    redacted, _ = deidentifier.deidentify(doc)
+    assert "Zzyrmqx" not in redacted.text
+    assert "Vlarnthorpe" not in redacted.text
+
+
 def test_titled_name_in_prose_is_redacted(deidentifier):
     doc = Document(
         "a",
