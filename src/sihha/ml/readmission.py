@@ -21,8 +21,9 @@ quietly inflates the score if ignored:
   30-day measure.
 
 Diagnoses arrive as **ICD-9** here, while the extraction pipeline produces
-ICD-10. Both are collapsed to the same nine condition groups, which is what
-makes a model trained here usable on notes later -- see `icd9_group`.
+ICD-10. ICD-9 is collapsed to nine condition groups -- see `icd9_group`.
+Mapping ICD-10 onto the same groups is planned but not built yet; it is what
+will make a model trained here usable on notes.
 """
 
 from __future__ import annotations
@@ -148,9 +149,9 @@ def icd9_group(code: str) -> str:
     corpus, so results stay comparable to its baselines. V and E codes carry
     no numeric range and fall to "other".
 
-    ICD-10 collapses to these same nine groups by its own category ranges,
-    which is the bridge between a model trained on this corpus and codes
-    produced by the extraction pipeline.
+    ICD-10 is meant to collapse to these same nine groups by its own category
+    ranges, which will be the bridge between a model trained on this corpus and
+    codes produced by the extraction pipeline. That grouping is not built yet.
     """
     try:
         number = float(code)

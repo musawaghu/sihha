@@ -4,8 +4,8 @@ Used in two places:
 
 * the synthetic discharge summary generator, which builds documents from
   scratch, and
-* `scripts/reinject_phi.py`, which fills MIMIC's `___` placeholders to produce
-  an in-distribution de-identification test set.
+* the de-identification stage (`pipeline/stages/deid.py`), which replaces each
+  detected identifier with a consistent realistic fake.
 
 Every value here is fabricated from fixed name and place lists. Nothing is
 drawn from a real patient record, and nothing is derived from MIMIC.
@@ -220,8 +220,9 @@ class SurrogateGenerator:
         return f"{years}-year-old", years
 
 
-# Which surrogate method backs each PHI category, for the resynthesis script
-# and for coverage assertions in tests.
+# Which surrogate method backs each PHI category. The de-identification stage
+# (`pipeline/stages/deid.py`) calls the named method to replace an identifier;
+# dates and places it handles itself.
 CATEGORY_GENERATORS: dict[PHICategory, str] = {
     PHICategory.NAME: "patient_name",
     PHICategory.GEOGRAPHIC: "street_address",

@@ -1,7 +1,8 @@
 """Application configuration.
 
-Every value is environment-driven. Secrets resolve from Secret Manager in
-deployed environments; nothing sensitive is ever defaulted in this file.
+Every value is environment-driven: pydantic-settings reads `SIHHA_*`
+environment variables, then a local `.env` file. Nothing sensitive is ever
+defaulted in this file.
 """
 
 from __future__ import annotations

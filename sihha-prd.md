@@ -244,7 +244,7 @@ No GPU in the serving path — the dashboard reads precomputed results, so the s
 | Summarization is a commodity | Epic ships native note summarization, and any team can pipe a note through an LLM. The defensible layer is **coded, validated, joinable output** — which is the reason RxNorm/ICD-10 survived the decision to drop OMOP |
 | Single-GPU throughput as corpus size grows | The batch architecture absorbs this for MVP — throughput, not latency, is the operative measure. Revisit if a design partner needs live per-document processing |
 | **Demand is unvalidated** | Test it before major decisions: a LinkedIn post and waitlist designed to produce 20-minute calls with target buyers (clinical analytics leads, care management directors). Count calls and stated costs, not sign-ups — a waitlist from a personal network measures curiosity. The post must not claim HIPAA compliance (no BAA or HIPAA-eligible hosting yet) or quote any non-synthetic result |
-| Self-graded de-identification accuracy | Current 0.994 recall is measured on a synthetic corpus whose generator and recognizers share an author. n2c2 2014 gold PHI remains the benchmark that decides production readiness; no SLM de-ID pass should be added before that measurement |
+| Self-graded de-identification accuracy | Current 1.000 span recall is measured on a 200-note synthetic corpus whose generator and recognizers share an author. n2c2 2014 gold PHI remains the benchmark that decides production readiness; no SLM de-ID pass should be added before that measurement |
 
 ---
 
