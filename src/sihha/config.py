@@ -61,7 +61,8 @@ class Settings(BaseSettings):
     # Deliberately no default: which host may receive clinical text is decided
     # per environment, never inherited. See `sihha.llm.client.check_endpoint`.
     llm_endpoint: str | None = None
-    llm_model: str = "google/medgemma-4b-it"
+    # The name Ollama serves MedGemma under (deploy/medgemma/Dockerfile).
+    llm_model: str = "sihha-medgemma"
     # 0.0 so a document and model version always give the same output (FR-23).
     llm_temperature: float = 0.0
     # 4096 truncated 3 of 20 synthetic discharge summaries, and truncated JSON
