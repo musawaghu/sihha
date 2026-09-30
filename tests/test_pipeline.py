@@ -8,10 +8,14 @@ calls, contains none of the identifiers de-identification removed.
 
 from __future__ import annotations
 
+import json
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
+from scripts import export_demo_data, run_pipeline
 from sihha.coding.assign import SelectionOutput
 from sihha.coding.lookup import ICD10CM, RXNORM, CodeEntry, CodeIndex
 from sihha.config import Settings
@@ -114,3 +118,78 @@ def test_processing_time_is_recorded_without_touching_the_input(result):
     assert processed.metadata["processing_seconds"] >= 0
     assert original.metadata == {}
     assert original.text == NOTE
+
+
+# --- The batch writer (scripts/run_pipeline.py) ------------------------------
+# Its output is what the export publishes, so what it writes is tested, not
+# just what the pipeline returns in memory.
+
+RECORD_KEYS = {
+    "document_id", "text", "summary", "entities", "phi_spans", "review_items",
+    "processing_seconds",
+}
+
+
+def test_a_written_record_carries_no_original_phi_and_its_spans_line_up(result):
+    (processed, surrogate_map), _ = result
+    line = json.dumps(run_pipeline.serialise(processed), default=str)
+
+    for value in PHI + SURNAME_FIRST:
+        assert value not in line, f"{value!r} was written to the results"
+    record = json.loads(line)
+    assert set(record) == RECORD_KEYS
+    for entity in record["entities"]:
+        span = entity["span"]
+        assert record["text"][span["start"] : span["end"]] == span["text"]
+    for phi in record["phi_spans"]:
+        assert record["text"][phi["start"] : phi["end"]] in surrogate_map
+    # The export reads these records: pin the contract between the two scripts.
+    assert record["text"].startswith(export_demo_data.preview(record, 80)["text"])
+
+
+def _run_batch(monkeypatch, index_path, client, corpus, out) -> int:
+    build = Pipeline.build
+    monkeypatch.setattr(
+        Pipeline, "build", lambda settings, _index: build(settings, index_path, client=client)
+    )
+    monkeypatch.setattr(sys, "argv", ["run_pipeline.py", "--input", str(corpus), "--out", str(out)])
+    return run_pipeline.main()
+
+
+def _corpus(tmp_path: Path, records: list[dict]) -> Path:
+    path = tmp_path / "corpus.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    return path
+
+
+def test_the_batch_skips_and_counts_a_document_it_cannot_read(
+    monkeypatch, tmp_path, index_path, client, capsys
+):
+    corpus = _corpus(
+        tmp_path,
+        [
+            {"document_id": "a", "text": NOTE},
+            {"document_id": "b", "text": "   "},
+            {"document_id": "c", "text": NOTE},
+        ],
+    )
+    out = tmp_path / "results.jsonl"
+
+    assert _run_batch(monkeypatch, index_path, client, corpus, out) == 0
+    written = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["document_id"] for r in written] == ["a", "c"]
+    printed = capsys.readouterr().out
+    assert "Wrote 2 documents" in printed
+    assert "(1 rejected)" in printed
+
+
+def test_a_malformed_record_leaves_the_previous_results_intact(
+    monkeypatch, tmp_path, index_path, client
+):
+    corpus = _corpus(tmp_path, [{"document_id": "a", "text": NOTE}, {"document_id": "d"}])
+    out = tmp_path / "results.jsonl"
+    out.write_text("previous run\n", encoding="utf-8")
+
+    with pytest.raises(KeyError):
+        _run_batch(monkeypatch, index_path, client, corpus, out)
+    assert out.read_text(encoding="utf-8") == "previous run\n"
