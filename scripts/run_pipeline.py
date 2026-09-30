@@ -84,8 +84,12 @@ def main() -> int:
     pipeline = Pipeline.build(get_settings(), args.index)
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
+    # Written beside the target and moved over it only once the batch is done,
+    # so a run that dies part-way leaves the previous results intact (and its
+    # own partial output in <out>.partial to inspect).
+    partial = args.out.with_name(args.out.name + ".partial")
     processed = rejected = 0
-    with args.out.open("w", encoding="utf-8") as out:
+    with partial.open("w", encoding="utf-8") as out:
         for document_id, item in read_documents(args.input):
             if args.limit is not None and processed + rejected >= args.limit:
                 break
@@ -101,6 +105,7 @@ def main() -> int:
                 f"{len(result.review_items)} for review, {result.metadata['processing_seconds']}s",
                 file=sys.stderr,
             )
+    partial.replace(args.out)
 
     print(f"Wrote {processed} documents to {args.out} ({rejected} rejected)")
     return 0
