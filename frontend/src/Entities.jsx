@@ -1,3 +1,5 @@
+import { QUALIFIED, assertionLabel, codeLabel, entityName } from "./entity.js";
+
 /**
  * The structured record: what was extracted, how it was asserted, and the code
  * it was given. Selecting a row marks it in the note.
@@ -12,16 +14,6 @@ const GROUPS = [
   ["condition", "Conditions"],
   ["lab_finding", "Lab findings"],
 ];
-
-const QUALIFIED = new Set(["negated", "historical", "hypothetical", "family"]);
-
-const ASSERTION_LABEL = {
-  negated: "ruled out",
-  uncertain: "uncertain",
-  historical: "history",
-  hypothetical: "conditional",
-  family: "family",
-};
 
 function detail(entity) {
   return (
@@ -56,22 +48,16 @@ export default function Entities({ doc, selected, onSelect }) {
                     <span
                       className={`name ${QUALIFIED.has(entity.assertion) ? "qualified" : ""}`}
                     >
-                      {entity.normalized_name || entity.span.text}
+                      {entityName(entity)}
                     </span>
 
                     <span className="code mono">
-                      {entity.concept_code ? (
-                        `${entity.vocabulary_id} ${entity.concept_code}`
-                      ) : (
-                        <span className="badge attention">review</span>
-                      )}
+                      {codeLabel(entity) ?? <span className="badge attention">review</span>}
                     </span>
 
                     {(detail(entity) || entity.assertion !== "present") && (
                       <span className="detail">
-                        {entity.assertion !== "present" && (
-                          <>{ASSERTION_LABEL[entity.assertion] ?? entity.assertion}</>
-                        )}
+                        {entity.assertion !== "present" && assertionLabel(entity)}
                         {entity.assertion !== "present" && detail(entity) ? " · " : ""}
                         {detail(entity)}
                       </span>

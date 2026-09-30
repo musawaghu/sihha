@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Cohort from "./Cohort.jsx";
+import { codeLabel, entityName } from "./entity.js";
 import NoteView from "./NoteView.jsx";
+import { useJson } from "./useJson.js";
 import WaitlistForm from "./WaitlistForm.jsx";
 
 /**
@@ -52,26 +54,12 @@ const NUMBERS = [
 ];
 
 export default function Landing() {
-  const [preview, setPreview] = useState(null);
-  const [risk, setRisk] = useState(null);
+  const { data: preview, error: previewError } = useJson("preview.json");
+  // The cohort is model output, not note output, so it travels separately
+  // from the document preview.
+  const { data: risk, error: riskError } = useJson("cohort.json");
   const [showPhi, setShowPhi] = useState(true);
   const [selected, setSelected] = useState(null);
-
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}preview.json`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then(setPreview)
-      .catch(() => setPreview(null));
-  }, []);
-
-  useEffect(() => {
-    // The cohort is model output, not note output, so it travels separately
-    // from the document preview.
-    fetch(`${import.meta.env.BASE_URL}cohort.json`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then(setRisk)
-      .catch(() => setRisk(null));
-  }, []);
 
   const doc = preview?.document;
 
@@ -213,14 +201,8 @@ export default function Landing() {
                 {doc.entities.map((entity, index) => (
                   <li key={index}>
                     <span className={`dot ${entity.entity_type}`} />
-                    <span className="name">
-                      {entity.normalized_name || entity.span.text}
-                    </span>
-                    <span className="code mono">
-                      {entity.concept_code
-                        ? `${entity.vocabulary_id} ${entity.concept_code}`
-                        : "—"}
-                    </span>
+                    <span className="name">{entityName(entity)}</span>
+                    <span className="code mono">{codeLabel(entity) ?? "—"}</span>
                   </li>
                 ))}
               </ul>
@@ -230,7 +212,11 @@ export default function Landing() {
             </aside>
           </div>
         ) : (
-          <p className="hint">The example is still loading.</p>
+          <p className="hint">
+            {previewError
+              ? "The example didn't load. Refresh the page to try again."
+              : "The example is still loading."}
+          </p>
         )}
       </section>
 
@@ -257,7 +243,11 @@ export default function Landing() {
             </p>
           </>
         ) : (
-          <p className="hint">The cohort is still loading.</p>
+          <p className="hint">
+            {riskError
+              ? "The cohort didn't load. Refresh the page to try again."
+              : "The cohort is still loading."}
+          </p>
         )}
       </section>
 

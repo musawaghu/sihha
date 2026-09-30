@@ -1,3 +1,5 @@
+import { QUALIFIED, assertionLabel, codeLabel } from "./entity.js";
+
 /**
  * The de-identified note, with every extracted entity marked where it was
  * found (FR-16).
@@ -10,11 +12,6 @@
  * colour never changes and no background is tinted, so the note still reads
  * as a note.
  */
-
-// Anything other than "present" changes what the mention means, so it is set
-// muted and struck through while keeping its category underline. Never red: a
-// ruled-out finding is not a dangerous one.
-const QUALIFIED = new Set(["negated", "historical", "hypothetical", "family"]);
 
 function segments(text, entities, phiSpans, showPhi) {
   const marks = [
@@ -86,12 +83,7 @@ export default function NoteView({ doc, showPhi, selected, onSelect }) {
           <mark
             key={index}
             className={classes}
-            title={[
-              entity.assertion,
-              entity.concept_code
-                ? `${entity.vocabulary_id} ${entity.concept_code}`
-                : "no code assigned",
-            ].join(" · ")}
+            title={[assertionLabel(entity), codeLabel(entity) ?? "no code assigned"].join(" · ")}
             onClick={() => onSelect(selected === piece.index ? null : piece.index)}
           >
             {piece.text}
