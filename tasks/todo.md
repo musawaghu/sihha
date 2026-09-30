@@ -1,0 +1,132 @@
+# Todo
+
+## 2026-09-30: CLAUDE.md workflow + the four Schedule.md jobs
+
+The plan was approved in plan mode. It produced six draft PRs, #9–#14.
+
+After they were opened, `gh pr list` turned up draft **#8** (2026-09-24, from another machine). It already held an
+earlier run of the same jobs. With Musa's approval I stacked on it:
+- `maintenance` was brought up to date with a merge from `main`.
+- #9–#12 were rebased onto it, so each keeps only what #8 lacks, and their base is now `maintenance`.
+- Where both fixed the same passage, #8's wording and decisions won, including its `spacy==3.7.5` pin over my
+  en_core_web_lg URL pin.
+- #13 and #14 target `main` directly.
+
+All 21 pairs among the seven branches merge cleanly. With all seven combined: 221 passed, 1 xfailed, ruff clean,
+and the frontend builds. Merge order: #8 first, then any order.
+
+### Setup
+- [x] `tasks/lessons.md`, seeded with the three past corrections, plus a fourth from today (check open PRs first)
+- [x] Install `gh` 2.102.0 with winget; Musa signed in
+
+### 1. `maint/dependency-advisories` → #9, stacked on #8 (Schedule 1: dependencies)
+- [x] Drop `presidio-anonymizer`. Nothing imports it, and its `cryptography<49` pin carried 3 advisories.
+- [x] Raise the floor to `pypdf>=6.16.1`, which fixes 3 DoS advisories reachable from `ingest.py` (#8 had it already, so it was dropped on the rebase)
+- [x] Bump launch-video `puppeteer-core` from ^24 to ^25.12, which clears 3 high `extract-zip` advisories; change the Node requirement to 22.12+
+- [x] Verified: `npm audit` 3 high → 0, a rendered still matches the poster, 209 passed
+
+### 2. `maint/config-drift` → #10, stacked on #8 (Schedule 1: config)
+- [x] Set the `llm_model` default to `sihha-medgemma`. The old default got a 404 on every note.
+- [x] `deid_eval --gate` now falls back to `Settings.deid_recall_gate`
+- [x] Removed the other 8 unused dependencies. The `en_core_web_lg` pin was dropped for #8's `spacy==3.7.5`.
+- [x] Moved the misplaced comment in `.env.example`
+- [x] `.gitignore`: added `*.tgz`, dropped the duplicate and stale lines
+- [x] Verified: 209 passed, ruff, the gate fallback (0.5 and 0.7 override; 1.5 rejected), pyproject parses, the wheel URL returns 200
+
+### 3. `maint/stale-docs` → #11, stacked on #8 (Schedule 1: docs)
+- [x] Fixed 12 doc and comment mismatches against the current code, with CRLF intact
+- [x] TODO/FIXME older than 90 days: none, so no PR. The repo is 51 days old and has zero markers.
+
+### 4. `cleanup/dead-code` → #12, stacked on #8 (Schedule 2)
+- [x] Deleted `FEATURES`, 59 lines of dead CSS, `clinical_date`'s unused parameters, and `extract.js`'s cohort download
+- [x] PR description ranks the medium and low items for Musa to decide
+- [x] Verified: 209 passed; the seeded corpus is byte-identical; 14 of 14 screenshots are byte-identical to `main`
+
+### 5. `test/high-stakes-gaps` → #13, base `main` (Schedule 3)
+- [x] De-ID labelled names: failing tests, then the fix. Names are cut at the comma only before a credential or specialty.
+- [x] Public export: failing test, then the fix. An empty batch is refused, and all three files are built before any is written.
+- [x] Batch writer: failing test, then the fix. It writes to `.partial`, then `replace()`.
+- [x] Verified: each new test was red before its fix; 221 passed, 1 xfailed. `deid_eval` on 200 notes gives the same output as `main` apart from latency (1.000 / 0.975 / 85).
+
+### 6. `refactor/shared-frontend-helpers` → #14, base `main` (Schedule 4)
+- [x] `useJson.js` replaces 3 fetches. Landing now says when a file didn't load, where it used to say "still loading" forever.
+- [x] `entity.js` is shared by Entities, NoteView and Landing. The dashboard tooltip now says "ruled out", not "negated".
+- [x] PR description has a checklist of the remaining duplication, side by side
+- [x] Verified: 14 of 14 screenshots are byte-identical to `main`; blocked fetches show the new copy; tooltips read "ruled out"
+
+### Finish
+- [x] Every pair of branches merges cleanly; the combined tree passes
+- [x] Branches pushed
+- [x] Six draft PRs opened with `gh` (#9–#14); #9–#12 restacked on #8
+- [x] Review below
+- [x] Commit CLAUDE.md, Schedule.md and `tasks/` to `main`; push
+
+## Review
+
+What the session found beyond the six PRs, in priority order. Each item gives options and a recommendation.
+
+**1. The surrogate salt is public.** `Deidentifier` and `Pipeline.build` default the salt to `"sihha"`, and nothing
+overrides it. Date shifts are `sha256("sihha:date-shift:" + document_id)`, and `document_id` is in every output.
+Anyone with the repo can un-shift every date, and can recover an MRN or DOB by brute-forcing surrogates. That's
+harmless on synthetic data. On client data it's a real leak.
+- (a) Add a `SIHHA_DEID_SALT` setting with no default whenever `data_source != synthetic`, and refuse to start
+  without it. This is the same "no default" rule `llm_endpoint` already follows.
+- (b) Use a per-client salt from a secret store, decided at the pilot.
+- (c) Leave it until a pilot.
+
+**Recommend (a).** It's about 10 lines, and it closes the leak before the first real corpus arrives.
+
+**2. The export trusts the current shell, not the data.** `export_demo_data.py` refuses non-synthetic data by reading
+`SIHHA_DATA_SOURCE` from its own environment. The results JSONL doesn't record its source, so an n2c2 batch exported
+later from a fresh shell would pass the check.
+- (a) `run_pipeline.py` stamps `data_source` into each record, and the export refuses anything not stamped
+  `synthetic`.
+- (b) Give each source its own results directory, and let the export read only `data/results/synthetic/`.
+- (c) Leave it until restricted data exists locally.
+
+**Recommend (a), before the first PhysioNet/n2c2 batch.**
+
+**3. The next-line name layout still leaks** (`Patient Name:` with the name on the following line). It's pinned as a
+strict xfail in PR 5.
+- (a) Take the next line only when it's short and the label is a pure identifier label.
+- (b) Handle it with a dedicated recogniser.
+- (c) Measure how often it happens in n2c2 2014 first.
+
+**Recommend (c), then (a).** Guessing the rule without real layouts risks swallowing narrative.
+
+**4. The load-bearing de-ID test can't see a miss.** `test_no_original_phi_survives_redaction` only checks values
+that `detect()` itself found. That's how the surname-first leak got through.
+- (a) A property test over about 20 synthetic notes that checks every **gold** PHI value is absent from the output.
+- (b) Hand-written gold lists per test.
+
+**Recommend (a).** The generator already emits gold spans.
+
+**5. No Python lock file.** The published de-ID figures depend on the presidio, spaCy and phonenumbers versions, and
+only spaCy's model is pinned (PR 2).
+- (a) `uv lock`, since uv already builds the VM venv.
+- (b) `pip-compile` to `requirements.lock`.
+- (c) Exact pins in `pyproject`.
+
+**Recommend (a).**
+
+**6. The local `.venv` is stale.** It has 22 undeclared packages, including nltk with 17 advisories and urllib3 with
+3. Recreate it after PRs 1 and 2 merge: `python -m venv .venv --clear` then `pip install -e ".[dev]"`.
+
+**7. `check_endpoint` accepts any `*.run.app` host**, including other people's services.
+- (a) Use an exact-host allowlist setting.
+- (b) Match the project-number suffix.
+- (c) Leave it while inference runs over a localhost tunnel.
+
+**Recommend (c) now, and (a) when Cloud Run returns.**
+
+**8. The frontend has no tests.** The pre-deploy smoke test from 2026-09-29 is still open. This session's
+`compare.js`/`checks.js` (headless Chrome, byte-compare against `main`, request blocking) are a ready basis.
+- (a) A `frontend/smoke.js` that fails on overflow and on the error states.
+- (b) Vitest plus Testing Library.
+
+**Recommend (a).** It needs no new dependencies, and it tests what a visitor sees.
+
+**Architecture note.** The pipeline's safety ordering (de-ID before any model call) is enforced structurally in
+`Pipeline.run` and tested end to end. That's the right shape. The weak points are all at the edges: the salt,
+where the export gets its data source, and the eval building its own pipeline copy (PR 6 checklist). Nothing in the
+serving path is performance-sensitive. The site is static JSON, and the batch cost is the model's ~18 s per note.
