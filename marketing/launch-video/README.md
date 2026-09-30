@@ -20,7 +20,7 @@ data, animated frame by frame. Nothing on screen is redrawn or invented.
 Needs Node 18+, Python 3 with numpy, and Chrome (`CHROME_PATH` if it is not at the
 Windows default). It fetches the live site, so a new deploy changes the next render.
 
-- `extract.js` — saves the live stylesheet, `preview.json` and `cohort.json` under
+- `extract.js` — saves the live stylesheet and `preview.json` under
   `site/`, and each component's rendered markup to `parts.json`.
 - `compose.py` — writes `audio/mix.wav`: music and effects in D major at 96 BPM, on the
   same beat grid as the picture.

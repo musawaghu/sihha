@@ -14,10 +14,8 @@ const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Applic
   const index = await (await fetch(`${SITE}/`)).text();
   const css = index.match(/assets\/index-[^"]+\.css/)[0];
   fs.writeFileSync("site/site.css", await (await fetch(`${SITE}/${css}`)).text());
-  for (const name of ["preview.json", "cohort.json"]) {
-    fs.writeFileSync(`site/${name}`, await (await fetch(`${SITE}/${name}`)).text());
-  }
-  console.log(`stylesheet ${css} -> site/site.css; preview.json, cohort.json`);
+  fs.writeFileSync("site/preview.json", await (await fetch(`${SITE}/preview.json`)).text());
+  console.log(`stylesheet ${css} -> site/site.css; preview.json`);
 
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
   const page = await browser.newPage();
