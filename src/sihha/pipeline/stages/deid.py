@@ -150,10 +150,40 @@ _FIELD_LABELS: dict[str, PHICategory] = {
     "discharge date": PHICategory.DATE,
 }
 
-# Labels whose value should stop at a comma. "Attending Physician: Dr. Omar
-# Osei, Cardiology" -- the specialty after the comma is clinical context worth
-# keeping, not PHI.
+# Labels whose value may stop at a comma. "Attending Physician: Dr. Omar Osei,
+# Cardiology" -- the specialty after the comma is clinical context worth
+# keeping, not PHI. But "Patient Name: Osei, Omar" is surname-first, the usual
+# EHR header layout, and there the comma is inside the name. So the value stops
+# at the comma only when everything after it is a credential or a specialty;
+# anything else is redacted to the end of the line. An unfamiliar suffix then
+# costs an over-redaction, never a leaked first name.
 _COMMA_TERMINATED = {PHICategory.NAME}
+
+# Compared lower-cased with dots removed, so "M.D." matches "md".
+_NOT_A_NAME = frozenset(
+    {
+        # Credentials
+        "md", "do", "mbbs", "mbchb", "phd", "np", "pa", "pa-c", "rn", "bsn", "msn",
+        "aprn", "fnp", "fnp-c", "dnp", "crna", "cnm", "lpn", "pharmd", "rph", "dds",
+        "dmd", "dpm", "mph", "facp", "facc", "facs", "frcp",
+        # Specialties and services
+        "allergy and immunology", "anesthesiology", "cardiac surgery",
+        "cardiology", "cardiothoracic surgery", "critical care", "dermatology",
+        "electrophysiology", "emergency medicine", "endocrinology", "ent",
+        "family medicine", "gastroenterology", "general surgery", "geriatrics",
+        "gynecology", "hematology", "hematology/oncology", "hematology-oncology",
+        "hepatology", "hospital medicine", "hospitalist", "infectious disease",
+        "infectious diseases", "internal medicine", "interventional radiology",
+        "nephrology", "neurology", "neurosurgery", "ob/gyn", "obstetrics",
+        "obstetrics and gynecology", "oncology", "ophthalmology",
+        "orthopaedic surgery", "orthopaedics", "orthopedic surgery", "orthopedics",
+        "otolaryngology", "palliative care", "pathology", "pediatrics",
+        "physical medicine and rehabilitation", "plastic surgery", "psychiatry",
+        "pulmonary", "pulmonary and critical care", "pulmonology", "radiology",
+        "rehabilitation", "rheumatology", "surgery", "transplant surgery",
+        "trauma surgery", "urology", "vascular surgery",
+    }
+)
 
 # Confidence assigned to label-derived spans. High: the label is direct
 # evidence, stronger than a statistical model's guess about the value.
@@ -505,7 +535,10 @@ class Deidentifier:
 
         if category in _COMMA_TERMINATED:
             comma = line.find(",", start)
-            if comma != -1:
+            if comma != -1 and all(
+                part.strip().replace(".", "").lower() in _NOT_A_NAME
+                for part in line[comma + 1 :].split(",")
+            ):
                 end = comma
 
         while start < end and line[start] in _TRIM_CHARS:
