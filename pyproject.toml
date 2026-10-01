@@ -14,14 +14,9 @@ requires-python = ">=3.11,<3.13"
 # See explosion/spaCy#13885 and #13893.
 
 dependencies = [
-    # API
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.32",
+    # Settings
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
-    # 0.0.31: releases before it carry form-parsing DoS and path-traversal
-    # advisories (CVE-2024-53981, CVE-2026-24486, CVE-2026-53540 and others).
-    "python-multipart>=0.0.31",
 
     # Ingestion
     # 6.16.1: every earlier release has crafted-PDF advisories (infinite loops,
@@ -39,33 +34,22 @@ dependencies = [
     # the NER tags. Unpin only together with a re-baselined de-ID eval.
     "spacy==3.7.5",
 
-    # Storage
-    "sqlalchemy>=2.0",
-    "psycopg[binary]>=3.2",
-
     # ML + explainability
     "scikit-learn>=1.5",
     "pandas>=2.2",
     # <2: spaCy 3.7's compiled wheels break on numpy 2.
     "numpy>=1.26,<2",
     "shap>=0.46",
-
-    # Observability
-    "structlog>=24.4",
 ]
 
+# Declared when the code that imports them lands, not before: the API
+# (fastapi, uvicorn, python-multipart), storage (sqlalchemy, psycopg),
+# structlog and the GCP clients.
 [project.optional-dependencies]
-gcp = [
-    "google-cloud-storage>=2.18",
-    "google-cloud-kms>=3.1",
-    "google-cloud-secret-manager>=2.21",
-    "google-cloud-bigquery>=3.27",
-]
 dev = [
     # 9.0.3 fixes CVE-2025-71176 (predictable /tmp/pytest-of-{user} directories).
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
-    "pytest-asyncio>=0.24",
     "ruff>=0.8",
     "mypy>=1.13",
 ]

@@ -17,6 +17,8 @@ mimic*/
 n2c2*/
 vocabulary/
 athena*/
+# The unattended-eval recipe tars data/ up for the VM (docs/implementation-plan.md).
+*.tgz
 
 # De-identification key material and secrets
 *.pem
@@ -54,7 +56,6 @@ eval/results/
 # Node / frontend
 node_modules/
 frontend/dist/
-frontend/.vite/
 
 # IDE / OS
 .idea/
@@ -68,7 +69,6 @@ Thumbs.db
 frontend/public/demo.json
 
 .vercel
-.vercel/
 
 # Launch videos from the /brag-slim skill — large binaries, and regenerable
 brag-output*/
