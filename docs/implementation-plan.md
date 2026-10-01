@@ -100,6 +100,7 @@ gcloud compute instances create sihha-medgemma-vm --zone us-central1-a \
     --max-run-duration=3h --instance-termination-action=STOP
 gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
     'curl -fsSL https://ollama.com/install.sh | sh'          # wait for the service, then pull
+gcloud compute scp deploy/medgemma/Modelfile sihha-medgemma-vm:/tmp/Modelfile --zone us-central1-a
 gcloud compute ssh sihha-medgemma-vm --zone us-central1-a --command \
     'ollama pull medgemma1.5:4b-it-q8_0 && ollama create sihha-medgemma -f /tmp/Modelfile'
 gcloud compute ssh sihha-medgemma-vm --zone us-central1-a -- -N -L 11434:localhost:11434
@@ -310,8 +311,9 @@ What drives the score, by mean |SHAP|: prior inpatient admissions, then discharg
 disposition, then primary diagnosis group — clinically unsurprising, which is the point.
 
 Features are defined on **condition groups** that both code sets map into — ICD-9 from UCI,
-ICD-10 categories from Sihha's extraction — via the free CMS crosswalk (GEMs). That is what
-lets a model trained on UCI score Sihha's output. The limits are real: diabetic patients
+ICD-10 categories from Sihha's extraction — via the free CMS crosswalk (GEMs). The crosswalk
+is not built yet — only the ICD-9 side, `icd9_group`, exists — and it is what will let a
+model trained on UCI score Sihha's output. The limits are real: diabetic patients
 only, 1999–2008, structured codes rather than notes. UCI AUROC measures the model, not the
 notes-to-risk path end to end; MIMIC is the only public source that links notes to
 outcomes, and the reason to revisit it later.

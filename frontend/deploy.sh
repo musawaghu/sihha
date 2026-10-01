@@ -10,8 +10,9 @@
 # exist in a Vercel build container -- so scripts/export_demo_data.py runs
 # locally and preview.json and cohort.json are committed for Git builds.
 #
-# VITE_WAITLIST_ENDPOINT is read from frontend/.env at build time and baked
-# into the bundle, so it has to be present wherever the build runs -- here.
+# VITE_WAITLIST_ENDPOINT is read at build time and baked into the bundle, so
+# it has to be present wherever the build runs: frontend/.env here, the
+# Vercel project's environment for a Git-triggered build.
 #
 # The finished files are copied OUT of the repository before deploying. The
 # Vercel CLI resolves its project root by walking up to the git root, so

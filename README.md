@@ -8,7 +8,7 @@ Per document:
 
 | # | Step | Built with |
 |---|---|---|
-| 1 | Ingest a discharge summary or radiology report | PDF / text / CCD parsing |
+| 1 | Ingest a discharge summary or radiology report | PDF / text parsing (CCD not yet) |
 | 2 | De-identify — the 18 HIPAA identifiers, before anything else sees the text | Presidio + patterns + structural cues |
 | 3 | Extract a summary and structured entities, each with a source span | MedGemma 4B |
 | 4 | Assign codes — retrieve candidates, model selects, validate | RxNorm / ICD-10 lists + MedGemma |
@@ -93,7 +93,7 @@ Prescribable Content" (no UMLS licence). Unzip `icd10cm_order_<year>.txt` and
 `rrf/RXNCONSO.RRF` into `data/vocab/`, then:
 
 ```bash
-python scripts/build_code_index.py     # writes data/vocab/codes.sqlite
+python scripts/build_code_index.py --icd10cm data/vocab/icd10cm_order_<year>.txt  # writes data/vocab/codes.sqlite
 python eval/verify_codes.py            # checks the synthetic corpus's gold codes
 ```
 
