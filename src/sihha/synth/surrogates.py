@@ -117,15 +117,13 @@ class SurrogateGenerator:
 
     # --- Dates -------------------------------------------------------------
 
-    def clinical_date(self, base: date | None = None, offset_days: int = 0) -> tuple[str, date]:
+    def clinical_date(self) -> tuple[str, date]:
         """Return a formatted date string plus the underlying date.
 
         The caller needs the `date` object to keep admission/discharge ordering
         coherent; the string is what lands in the note.
         """
-        if base is None:
-            base = date(2024, 1, 1) + timedelta(days=self._rng.randint(0, 364))
-        actual = base + timedelta(days=offset_days)
+        actual = date(2024, 1, 1) + timedelta(days=self._rng.randint(0, 364))
         return self.format_date(actual), actual
 
     def format_date(self, d: date) -> str:
