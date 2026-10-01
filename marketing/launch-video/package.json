@@ -5,6 +5,6 @@
   "description": "Renders the Sihha launch video from the live site's own markup, CSS and public data.",
   "dependencies": {
     "ffmpeg-static": "^5.3.0",
-    "puppeteer-core": "^24.43.1"
+    "puppeteer-core": "^25.12.0"
   }
 }
