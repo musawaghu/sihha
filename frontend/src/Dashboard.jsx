@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Entities from "./Entities.jsx";
 import NoteView from "./NoteView.jsx";
 import Risk from "./Risk.jsx";
+import { useJson } from "./useJson.js";
 
 /**
  * Read-only review of precomputed results — the product behind the sign-in
@@ -14,22 +15,11 @@ import Risk from "./Risk.jsx";
  * has been told about.
  */
 export default function Dashboard() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, error } = useJson("demo.json");
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
   const [showPhi, setShowPhi] = useState(true);
   const [tab, setTab] = useState("documents");
-
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}demo.json`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`demo.json — ${response.status}`);
-        return response.json();
-      })
-      .then(setData)
-      .catch((cause) => setError(cause.message));
-  }, []);
 
   if (error) {
     return (
