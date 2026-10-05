@@ -35,6 +35,7 @@ This project touches these data sources, each with different legal constraints:
 | n2c2 (2009, 2010, 2011, 2014, 2018) | Harvard DBMI DUA | Per-user access, no redistribution. **No third-party model APIs** — see below. |
 | Indiana University chest X-ray reports | NLM Open-i terms | Radiology development set. Do not share outside the research group; credit the National Library of Medicine. |
 | UCI Diabetes 130-US Hospitals | CC BY 4.0 | Structured readmission data, no text. Attribution only. |
+| Brazilian sepsis discharge summaries (Harvard Dataverse, doi:10.7910/DVN/GWNBQQ) | CC0 1.0 | 200 real, anonymised notes with the authors' English translation, no gold labels. Restricted **by choice**, because they are real patients' notes: self-hosted model only, never in a public demo. |
 | MIMIC-IV | PhysioNet Credentialed DUA | **Deferred** for the academic phase. Research use only. |
 | Client data | HIPAA + BAA | PHI. BAA must be signed before processing. |
 
