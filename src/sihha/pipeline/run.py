@@ -42,9 +42,15 @@ class Pipeline:
         index_path: Path,
         *,
         client: JSONCompleter | None = None,
-        salt: str = "sihha",
+        salt: str | None = None,
     ) -> Pipeline:
-        """Wire the stages from settings. `client` overrides the model, for tests."""
+        """Wire the stages from settings. `client` overrides the model, for tests.
+
+        `salt` defaults to `settings.surrogate_salt`, which refuses to run real
+        data on the public default. It is read first, so that refusal comes
+        before anything connects to the model.
+        """
+        salt = settings.surrogate_salt if salt is None else salt
         index = CodeIndex(index_path)
         model = client if client is not None else MedGemmaClient(settings)
         return cls(

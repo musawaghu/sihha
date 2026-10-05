@@ -1,5 +1,33 @@
 # Todo
 
+## 2026-10-05: first real-text run, on the Brazilian sepsis discharge summaries
+
+Plan approved in plan mode. Of the three "open-access" sets Musa found, only the Brazilian sepsis summaries (Harvard
+Dataverse, CC0, 200 notes with an English translation) carry usable text:
+- MIMIC_III_IPI on Zenodo is offsets only, and the text needs PhysioNet MIMIC-III access.
+- The HKU figshare set is course surveys, with no notes.
+
+Decided: run a real-text check with no gold labels. Treat the set like restricted data: Claude reads headers,
+counts and aggregates only. Land the provenance and salt fixes (review items 1 and 2 below) first.
+
+### PR 1: `fix/provenance-and-salt`
+- [x] `SIHHA_DEID_SALT`: `Settings.surrogate_salt` refuses to default for non-synthetic data; `Pipeline.build` uses it
+- [x] `run_pipeline.py` stamps `data_source` on every record; the export refuses any record stamped non-synthetic
+- [x] Tests fail before their fix and pass after; `.env.example` documents the salt
+- [x] Verified: de-ID eval parity (1.000 / 0.975 / 85); today's demo export unchanged apart from `generated_at`;
+  a no-salt n2c2 run refuses before writing. 234 passed, 1 xfailed
+
+### PR 2: `data/sepsis-br` (stacked on PR 1)
+- [ ] `DataSource.SEPSIS_BR`; download checked against the Dataverse MD5
+- [ ] `scripts/convert_sepsis_br.py` → `data/sepsis_br/corpus.jsonl` + `selection_codes.txt`
+- [ ] `eval/sepsis_br_check.py`: run health, extraction volume, sepsis found (silver), de-ID detections; quoted
+  text only to `--examples-out`
+- [ ] Tests on fake data; README, implementation plan and PRD updated
+
+### The run (GCP VM)
+- [ ] 200 notes through the self-hosted model; aggregates with n and caveats in `docs/implementation-plan.md`
+- [ ] Musa decides: any number on the site? Report residual PHI to the dataset's authors?
+
 ## 2026-09-30: CLAUDE.md workflow + the four Schedule.md jobs
 
 The plan was approved in plan mode. It produced six draft PRs, #9–#14.
@@ -65,7 +93,7 @@ and the frontend builds. Merge order: #8 first, then any order.
 
 What the session found beyond the six PRs, in priority order. Each item gives options and a recommendation.
 
-**1. The surrogate salt is public.** `Deidentifier` and `Pipeline.build` default the salt to `"sihha"`, and nothing
+**1. The surrogate salt is public.** *Done on `fix/provenance-and-salt` (2026-10-05), option (a).* `Deidentifier` and `Pipeline.build` default the salt to `"sihha"`, and nothing
 overrides it. Date shifts are `sha256("sihha:date-shift:" + document_id)`, and `document_id` is in every output.
 Anyone with the repo can un-shift every date, and can recover an MRN or DOB by brute-forcing surrogates. That's
 harmless on synthetic data. On client data it's a real leak.
@@ -76,7 +104,7 @@ harmless on synthetic data. On client data it's a real leak.
 
 **Recommend (a).** It's about 10 lines, and it closes the leak before the first real corpus arrives.
 
-**2. The export trusts the current shell, not the data.** `export_demo_data.py` refuses non-synthetic data by reading
+**2. The export trusts the current shell, not the data.** *Done on `fix/provenance-and-salt` (2026-10-05), option (a).* `export_demo_data.py` refuses non-synthetic data by reading
 `SIHHA_DATA_SOURCE` from its own environment. The results JSONL doesn't record its source, so an n2c2 batch exported
 later from a fresh shell would pass the check.
 - (a) `run_pipeline.py` stamps `data_source` into each record, and the export refuses anything not stamped

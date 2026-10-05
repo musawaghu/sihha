@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     # GCP settings (project, GCS bucket, KMS key) are added when the stages
     # that need them land, rather than sitting here unread.
 
+    # --- De-identification -------------------------------------------------
+    # Seeds every surrogate value and each document's date shift. The fallback
+    # is public (it is in this repo), and with it anyone could undo a date
+    # shift or brute-force a surrogate back to its original, so real data must
+    # bring its own. See `surrogate_salt`.
+    deid_salt: SecretStr | None = None
+
     # --- Evaluation gates --------------------------------------------------
     deid_recall_gate: float = 0.99
     extraction_f1_gate: float = 0.85
@@ -105,6 +112,24 @@ class Settings(BaseSettings):
         if self.data_source is not DataSource.SYNTHETIC:
             return False
         return self.allow_external_llm_api
+
+    @property
+    def surrogate_salt(self) -> str:
+        """The salt de-identification runs with.
+
+        Synthetic runs fall back to the public "sihha", which keeps their output
+        identical to every published figure. Any other source must set
+        SIHHA_DEID_SALT: no default for real data, the rule `llm_endpoint`
+        follows too. An empty value, as `.env.example` leaves it, counts as unset.
+        """
+        if self.deid_salt is not None and self.deid_salt.get_secret_value():
+            return self.deid_salt.get_secret_value()
+        if self.data_source is DataSource.SYNTHETIC:
+            return "sihha"
+        raise ValueError(
+            f"set SIHHA_DEID_SALT to run {self.data_source.value} data: "
+            "the default salt is public"
+        )
 
     @property
     def is_phi_environment(self) -> bool:
