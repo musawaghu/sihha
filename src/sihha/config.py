@@ -27,6 +27,11 @@ class DataSource(StrEnum):
     # Indiana University chest X-ray reports from NLM Open-i. Their terms forbid
     # sharing outside the research group, so they are restricted like n2c2.
     OPENI = "openi"
+    # Anonymised discharge summaries of Brazilian sepsis patients (Harvard
+    # Dataverse, CC0). The licence allows anything, but they are real patients'
+    # notes, so they are restricted by decision (2026-10-05): self-hosted model
+    # only, never in a public demo.
+    SEPSIS_BR = "sepsis_br"
     CLIENT = "client"
 
 

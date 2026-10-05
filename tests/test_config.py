@@ -15,7 +15,8 @@ from sihha.config import DataSource, Settings
 
 
 @pytest.mark.parametrize(
-    "source", [DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI, DataSource.CLIENT]
+    "source",
+    [DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI, DataSource.SEPSIS_BR, DataSource.CLIENT],
 )
 def test_external_inference_refused_for_restricted_sources_even_when_enabled(source):
     """The opt-in flag must not be able to override a DUA."""
@@ -42,7 +43,8 @@ def test_only_client_data_is_treated_as_phi():
     environments genuinely require a signed BAA.
     """
     assert Settings(data_source=DataSource.CLIENT).is_phi_environment is True
-    for source in (DataSource.SYNTHETIC, DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI):
+    for source in (DataSource.SYNTHETIC, DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI,
+                   DataSource.SEPSIS_BR):
         assert Settings(data_source=source).is_phi_environment is False
 
 

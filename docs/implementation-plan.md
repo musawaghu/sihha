@@ -364,7 +364,21 @@ n2c2 and PhysioNet each take days to weeks once started. The rest are immediate 
    outside the research group; credit the National Library of Medicine.
 4. **UCI Diabetes 130-US Hospitals** — free download, no account. CC BY 4.0.
 
-5. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
+5. **Brazilian sepsis discharge summaries**: downloaded 2026-10-05 from Harvard Dataverse
+   (doi:10.7910/DVN/GWNBQQ, CC0 1.0, `anotated_dataset_v2.xlsx`, MD5 `e6bd34e3…`). 200 notes
+   from Hospital das Clínicas, Ribeirão Preto. They were anonymised by the authors with GLiNER,
+   then spaCy, then a manual review, and translated into English by a method they don't state.
+   - **No gold labels**, so it is a real-text check, not a benchmark. Run it with
+     `scripts/convert_sepsis_br.py`, then `run_pipeline.py` with `SIHHA_DATA_SOURCE=sepsis_br`,
+     then `eval/sepsis_br_check.py`.
+   - Restricted by choice, because the notes are real patients' text.
+
+   Checked on the same day and **not used**:
+   - *MIMIC_III_IPI* (Zenodo 15044596) is span offsets only, for indirect identifiers, which
+     is not our 18-category scheme. The text needs PhysioNet MIMIC-III access.
+   - The HKU "Discharge summary workshop dataset" (figshare 30588491) holds course surveys,
+     not notes.
+6. **GCP** — project for Cloud Run GPU. BAA before any client PHI.
 
 MIMIC-IV is deferred (see Decisions).
 
@@ -379,7 +393,7 @@ MIMIC-IV is deferred (see Decisions).
   the Indiana reports may not leave the research group; views over either require
   authentication.
 - **Only synthetic eval reports are committed.** A report's worked examples quote source
-  text, so a report over n2c2, PhysioNet or Indiana notes stays in the gitignored
+  text, so a report over n2c2, PhysioNet, Indiana or Brazilian sepsis notes stays in the gitignored
   `eval/results/`, never in `docs/evals/`.
 - **Academic until a lawyer reviews the licences.** Nothing trained on n2c2 or the Indiana
   reports ships in a commercial product.

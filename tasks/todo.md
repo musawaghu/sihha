@@ -18,11 +18,15 @@ counts and aggregates only. Land the provenance and salt fixes (review items 1 a
   a no-salt n2c2 run refuses before writing. 234 passed, 1 xfailed
 
 ### PR 2: `data/sepsis-br` (stacked on PR 1)
-- [ ] `DataSource.SEPSIS_BR`; download checked against the Dataverse MD5
-- [ ] `scripts/convert_sepsis_br.py` → `data/sepsis_br/corpus.jsonl` + `selection_codes.txt`
-- [ ] `eval/sepsis_br_check.py`: run health, extraction volume, sepsis found (silver), de-ID detections; quoted
+- [x] `DataSource.SEPSIS_BR`; download checked against the Dataverse MD5
+- [x] `scripts/convert_sepsis_br.py` → `data/sepsis_br/corpus.jsonl` + `selection_codes.txt` (200 notes, 0 empty,
+  median 3,925 characters, about twice the synthetic notes; 30 selection codes)
+- [x] `eval/sepsis_br_check.py`: run health, extraction volume, sepsis found (silver), de-ID detections; quoted
   text only to `--examples-out`
-- [ ] Tests on fake data; README, implementation plan and PRD updated
+- [x] Tests on fake data; README, implementation plan and PRD updated. 247 passed, 1 xfailed
+- [x] De-ID section run locally (no model needed): 3,949 detections on the already-anonymised text, in 200/200
+  notes. Mostly date 1,979, vehicle_identifier 772, name 530, certificate_license_number 384, phone 187.
+  Strings in `eval/results/sepsis_br_deid.tsv` for Musa
 
 ### The run (GCP VM)
 - [ ] 200 notes through the self-hosted model; aggregates with n and caveats in `docs/implementation-plan.md`
