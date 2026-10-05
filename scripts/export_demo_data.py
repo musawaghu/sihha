@@ -205,6 +205,17 @@ def main() -> int:
     if not documents:
         print(f"no documents in {args.results}", file=sys.stderr)
         return 2
+    # run_pipeline.py stamps each record with the source it ran under, so a
+    # batch over real data can't go out through a shell that says synthetic.
+    # Records from before the stamp existed rely on the shell check above.
+    for document in documents:
+        stamped = document.get("data_source", "synthetic")
+        if stamped != "synthetic":
+            print(
+                f"refusing to export: {document['document_id']} is {stamped} data, "
+                "and a demo serves synthetic text only"
+            )
+            return 2
 
     bundle = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -18,7 +18,7 @@ import pytest
 from scripts import export_demo_data, run_pipeline
 from sihha.coding.assign import SelectionOutput
 from sihha.coding.lookup import ICD10CM, RXNORM, CodeEntry, CodeIndex
-from sihha.config import Settings
+from sihha.config import DataSource, Settings, get_settings
 from sihha.domain import AssertionStatus, Document, EntityType
 from sihha.pipeline.run import Pipeline
 from sihha.pipeline.stages.extract import ConditionMention, ExtractionOutput, MedicationMention
@@ -85,6 +85,15 @@ def result(index_path, client):
     return pipeline.run(document), document
 
 
+def test_the_pipeline_will_not_build_for_real_data_on_the_public_salt(
+    monkeypatch, index_path, client
+):
+    monkeypatch.delenv("SIHHA_DEID_SALT", raising=False)
+    settings = Settings(data_source=DataSource.N2C2, _env_file=None)
+    with pytest.raises(ValueError, match="SIHHA_DEID_SALT"):
+        Pipeline.build(settings, index_path, client=client)
+
+
 def test_no_original_phi_reaches_the_model(result, client):
     _ = result
     assert client.prompts, "the model was never called"
@@ -125,14 +134,14 @@ def test_processing_time_is_recorded_without_touching_the_input(result):
 # just what the pipeline returns in memory.
 
 RECORD_KEYS = {
-    "document_id", "text", "summary", "entities", "phi_spans", "review_items",
-    "processing_seconds",
+    "document_id", "data_source", "text", "summary", "entities", "phi_spans",
+    "review_items", "processing_seconds",
 }
 
 
 def test_a_written_record_carries_no_original_phi_and_its_spans_line_up(result):
     (processed, surrogate_map), _ = result
-    line = json.dumps(run_pipeline.serialise(processed), default=str)
+    line = json.dumps(run_pipeline.serialise(processed, "synthetic"), default=str)
 
     for value in PHI + SURNAME_FIRST:
         assert value not in line, f"{value!r} was written to the results"
@@ -181,6 +190,24 @@ def test_the_batch_skips_and_counts_a_document_it_cannot_read(
     printed = capsys.readouterr().out
     assert "Wrote 2 documents" in printed
     assert "(1 rejected)" in printed
+
+
+def test_every_record_is_stamped_with_the_source_it_was_run_under(
+    monkeypatch, tmp_path, index_path, client
+):
+    # The export decides what may go public from this stamp, not from
+    # whichever shell it happens to run in.
+    monkeypatch.setenv("SIHHA_DATA_SOURCE", "n2c2")
+    monkeypatch.setenv("SIHHA_DEID_SALT", "a-private-salt")
+    get_settings.cache_clear()
+    corpus = _corpus(tmp_path, [{"document_id": "a", "text": NOTE}])
+    out = tmp_path / "results.jsonl"
+    try:
+        assert _run_batch(monkeypatch, index_path, client, corpus, out) == 0
+    finally:
+        get_settings.cache_clear()
+    written = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["data_source"] for r in written] == ["n2c2"]
 
 
 def test_a_malformed_record_leaves_the_previous_results_intact(

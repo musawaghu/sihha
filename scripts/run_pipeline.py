@@ -5,8 +5,8 @@
 
 --input is a corpus JSONL (one {"document_id", "text"} per line) or a folder
 of .txt and .pdf files. Each output line holds one processed document: the
-de-identified text, the summary, entities with spans and codes, and review
-items.
+de-identified text, the summary, entities with spans and codes, review items,
+and the data source it ran under.
 
 The surrogate map is not written. It reverses de-identification, so it is
 the one output that must be encrypted under the client's key or discarded
@@ -53,9 +53,12 @@ def read_documents(source: Path):
                 yield document_id, exc
 
 
-def serialise(document: Document) -> dict:
+def serialise(document: Document, data_source: str) -> dict:
     return {
         "document_id": document.document_id,
+        # The export decides what may go public from this stamp, not from the
+        # shell it happens to run in.
+        "data_source": data_source,
         "text": document.text,
         "summary": document.summary,
         "entities": [
@@ -81,7 +84,8 @@ def main() -> int:
     if not args.input.exists():
         print(f"input not found: {args.input}", file=sys.stderr)
         return 2
-    pipeline = Pipeline.build(get_settings(), args.index)
+    settings = get_settings()
+    pipeline = Pipeline.build(settings, args.index)
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
     # Written beside the target and moved over it only once the batch is done,
@@ -98,7 +102,7 @@ def main() -> int:
                 print(f"  rejected {document_id}: {item}", file=sys.stderr)
                 continue
             result, _surrogate_map = pipeline.run(item)  # map discarded (FR-4)
-            out.write(json.dumps(serialise(result), default=str) + "\n")
+            out.write(json.dumps(serialise(result, settings.data_source.value), default=str) + "\n")
             processed += 1
             print(
                 f"  {document_id}: {len(result.entities)} entities, "

@@ -97,6 +97,23 @@ def test_refuses_anything_but_synthetic_text(monkeypatch, paths, capsys):
     assert not paths["cohort"].exists()
 
 
+def test_refuses_a_record_stamped_as_real_data_whatever_the_shell_says(
+    monkeypatch, paths, capsys
+):
+    # An n2c2 batch, exported later from a fresh shell that says synthetic.
+    monkeypatch.setenv("SIHHA_DATA_SOURCE", "synthetic")
+    records = [{**DOCUMENT, "data_source": "synthetic"},
+               {**DOCUMENT, "document_id": "doc-2", "data_source": "n2c2"}]
+    paths["results"].write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    paths["preview"].write_text("published", encoding="utf-8")
+
+    assert export(monkeypatch, paths) == 2
+    assert "doc-2 is n2c2 data" in capsys.readouterr().out
+    assert paths["preview"].read_text(encoding="utf-8") == "published"
+    assert not paths["out"].exists()
+    assert not paths["cohort"].exists()
+
+
 def test_preview_keeps_only_the_spans_inside_the_cut():
     # 14 characters would end mid-word, so the cut falls back to the section
     # break at 9, and the spans past it go with the text they pointed into.
