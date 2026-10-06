@@ -16,6 +16,7 @@ a lawyer's review of those licences.
 | Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s. Full report: `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
+| Real text | **First run, 2026-10-05**, on 200 Brazilian sepsis discharge summaries (English translation, no gold). **87 of 200 (44%) produced nothing**, because the extraction JSON hit `llm_max_tokens` (8,192). The failure rate rises with length: 19% under 3,000 characters, 87% over 6,000. Sepsis was named or coded in 68 of the 113 notes that finished. See *Real text* below |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
 | Everything else | Not started. `api/` and `audit/` are empty packages |
 
@@ -71,6 +72,26 @@ evidence that anything improved.
 The 200-note run also surfaced two small precision leaks the 20 hid: condition names listed
 as medications (`chronic obstructive pulmonary disease`, medication precision 0.978), and
 town names scored as conditions (`Revere`, `Somerville`). Neither is diagnosed yet.
+
+## Real text: the Brazilian sepsis summaries
+
+This was the first non-synthetic run, on 2026-10-05:
+- **Data:** 200 anonymised discharge summaries from Hospital das Clínicas, Ribeirão Preto
+  (Harvard Dataverse, CC0), in the authors' English translation.
+- **Setup:** MedGemma 1.5 4B Q8 on an L4, with de-ID parity confirmed on the VM first. The
+  report comes from `eval/sepsis_br_check.py` and stays in the gitignored `eval/results/`.
+- **What it isn't:** there is no gold, so none of this is precision or recall. None of it
+  compares with the synthetic F1 either: the text is translated, the practice is Brazilian,
+  and the notes are about twice as long, at a median of 3,925 characters.
+
+| 200 notes | |
+|---|---|
+| Extraction failed | **87 (44%)**, every one `output hit llm_max_tokens` at 8,192 tokens. By note length: 19% under 3,000 characters, 41% at 3,000–4,500, 44% at 4,500–6,000, 87% over 6,000. A failed note yields no entities |
+| Time | Median 44 s for a note that completes, 172 s for one that fails; 6.4 h in all |
+| Volume, the 113 that completed | Per note: 22.4 conditions, 8.3 medications, 11.3 lab findings. Coded: 66% of conditions and 71% of medications. Lab findings are not coded, by design |
+| Sepsis found (silver) | In **68 of the 113** that completed (60%), 57 of them asserted present. Every patient was selected for suspected or confirmed sepsis |
+| Quotes not found in the note | 2,010 `unlocated_span` items, in 61 notes. The worst eight carry 180–199 each, which looks like the model repeating itself. That is not yet confirmed |
+| De-ID on already-anonymised text | 3,949 detections, in 200 of 200 notes: date 1,979, vehicle_identifier 772, name 530, certificate_license_number 384, phone 187. Not yet reviewed, so residual identifiers and over-redaction are not yet told apart |
 
 ## Compute: GPU quota, and the VM that works around it
 
@@ -155,6 +176,21 @@ The ten minutes between `DONE` and `shutdown` are for copying `report.txt` off w
 still up — restarting it later risks a stockout. The launching SSH call may not return on
 Windows; the run is detached and survives it being killed.
 
+What the 2026-10-05 run (`scripts/run_pipeline.py` on 200 real notes) added to this:
+- **The snapshot's venv has no `pypdf`**, which `run_pipeline.py` imports through ingest. It has
+  no `pip` either. Install it with `~/.local/bin/uv pip install --python .venv/bin/python
+  "pypdf>=6.16.1"`. It has no dependencies, so the pinned de-ID stack is untouched.
+- **Size `--max-run-duration` for the slowest case.** It can only be changed on a stopped VM, and
+  restarting a stopped VM stocked out six times in a row. Real notes ran 44 s each when the
+  extraction succeeded and 172 s when it truncated, so 200 notes took 6.4 h. The run used 7h.
+- **`GPUS_ALL_REGIONS` is 1**, so only one L4 VM can exist at a time; a second one for a parallel
+  shard is refused. Ollama serves one request at a time (`OLLAMA_NUM_PARALLEL:1`).
+- **Count progress from the log, not the results file.** The results file is buffered and lags.
+  `run.log` gets one line per finished note.
+- **If a run may outlast the limit, interrupt it with SIGINT before the stop.** That unwinds
+  Python, closes the results file and keeps every finished note. The stop's own shutdown
+  loses the write buffer.
+
 ## Next session
 
 The 200-note run, the snapshot-and-delete, and the Formspree check (a live submission
@@ -174,6 +210,12 @@ Formspree caps at 50 submissions a month and fails silently past it.
 
 **3. Condition recall**, the one gate still failing at 0.72 against 0.85. Do not tune it
 further against synthetic data; the next honest signal is i2b2 2010.
+
+**4. Long notes truncate.** On real text, 44% of notes hit the 8,192-token output budget and
+yield nothing (see *Real text*). Decide on a fix before running any more real text:
+- **A bigger budget** is the cheap test. But it competes with the 16,384-token context, and
+  where the model is repeating itself, more budget only prolongs the loop.
+- **Extracting per section and merging** is the structural fix.
 
 ## Order of work
 

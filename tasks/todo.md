@@ -29,8 +29,37 @@ counts and aggregates only. Land the provenance and salt fixes (review items 1 a
   Strings in `eval/results/sepsis_br_deid.tsv` for Musa
 
 ### The run (GCP VM)
-- [ ] 200 notes through the self-hosted model; aggregates with n and caveats in `docs/implementation-plan.md`
+- [x] 200 notes through the self-hosted model (us-east4-c, 6.4 h, 0 rejected); aggregates with n and caveats in
+  `docs/implementation-plan.md` (*Real text*). VM deleted afterwards; only the snapshot remains
 - [ ] Musa decides: any number on the site? Report residual PHI to the dataset's authors?
+
+### Review (2026-10-05)
+
+**1. 44% of real notes produce nothing.** All 87 failures are the same one: the extraction JSON hits `llm_max_tokens`
+(8,192). The rate climbs with note length, from 19% under 3,000 characters to 87% over 6,000. A failed note costs
+172 s and yields no entities, so it hurts both coverage and runtime. The synthetic notes, half as long, hid it (5 of
+200 failed).
+- (a) Raise the budget, e.g. to 12k. This is cheap, but input plus output must fit the 16,384-token context.
+- (b) Extract per section and merge, so each call's output stays small whatever the note's length.
+- (c) Before either, measure a few truncated outputs on the VM, as counts only: do they hold 100+ distinct mentions,
+  or the same quotes repeated? The worst notes carry 180–199 unlocated quotes, which looks like looping.
+
+**Recommend (c), then (b).** If the model is looping, (a) only buys a longer loop. If the output is genuinely long,
+(b) also fixes runtime.
+
+**2. Sepsis found in 68 of the 113 notes that completed (60%).** Without gold, I can't tell under-reporting from notes
+that never name it. The synthetic condition recall of 0.56 suggests at least some is under-reporting.
+- (a) Score condition recall against the spreadsheet's free-text diagnosis column, as a silver label.
+- (b) Wait for i2b2 2010.
+
+**Recommend (a)** after item 1 is fixed. It's cheap and it's real text.
+
+**3. De-ID made 3,949 detections on text the authors had already anonymised.** The strings are in
+`eval/results/sepsis_br_deid.tsv` for Musa. Claude hasn't read them.
+- If they're mostly over-redaction (e.g. vehicle_identifier, 772), they're a precision target on real text.
+- If they're residual identifiers (dates, CRM numbers), it may be worth telling the dataset's authors.
+
+**Musa's call.**
 
 ## 2026-09-30: CLAUDE.md workflow + the four Schedule.md jobs
 
