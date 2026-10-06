@@ -56,6 +56,22 @@ looped too. Next is to measure three candidates on the same notes plus 20 synthe
 - a streaming loop guard.
 Detail is in the implementation plan, Next session item 4. Musa to decide.
 
+**Measuring the three fixes: launched 2026-10-05 23:32 CDT, left running when Musa closed his PC.**
+- `eval/loop_experiment/experiment.py` is running on `sihha-medgemma-vm` in **us-east4-a**, in this order:
+  baseline, prompt, penalty, guard. Each variant sees the same 9 real notes (one fixed salt) plus 20 synthetic notes.
+  Expect about 2 h.
+- `finish.sh` copies the numbers-only output to the serial console, then shuts the VM down. `--max-run-duration=3h`
+  is the backstop.
+- [ ] Collect the results:
+  `gcloud compute instances get-serial-port-output sihha-medgemma-vm --zone us-east4-a`, between `SIHHA-EXP-BEGIN`
+  and `SIHHA-EXP-END`. If the serial log is empty after the stop, start the VM and
+  `gcloud compute scp sihha-medgemma-vm:sihha/exp.txt ...`.
+- [ ] Then **delete the VM**. Even stopped, its disk bills, and it holds the real corpus.
+- [ ] Compare the variants:
+  - real: failed, looped, located per note, unlocated;
+  - synthetic: F1 and concept recall must not drop.
+  Then recommend a fix.
+
 **2. Sepsis found in 68 of the 113 notes that completed (60%).** Without gold, I can't tell under-reporting from notes
 that never name it. The synthetic condition recall of 0.56 suggests at least some is under-reporting.
 - (a) Score condition recall against the spreadsheet's free-text diagnosis column, as a silver label.
