@@ -62,15 +62,55 @@ Detail is in the implementation plan, Next session item 4. Musa to decide.
   Expect about 2 h.
 - `finish.sh` copies the numbers-only output to the serial console, then shuts the VM down. `--max-run-duration=3h`
   is the backstop.
-- [ ] Collect the results:
+- [x] Collect the results:
   `gcloud compute instances get-serial-port-output sihha-medgemma-vm --zone us-east4-a`, between `SIHHA-EXP-BEGIN`
   and `SIHHA-EXP-END`. If the serial log is empty after the stop, start the VM and
   `gcloud compute scp sihha-medgemma-vm:sihha/exp.txt ...`.
-- [ ] Then **delete the VM**. Even stopped, its disk bills, and it holds the real corpus.
-- [ ] Compare the variants:
+- [x] Then **delete the VM**. Even stopped, its disk bills, and it holds the real corpus.
+- [x] Compare the variants:
   - real: failed, looped, located per note, unlocated;
   - synthetic: F1 and concept recall must not drop.
   Then recommend a fix.
+
+**Results, collected 2026-10-06.** The experiment exited 0 with an empty stderr. The serial console was cleared by
+the stop, so the VM was restarted, `exp.txt` copied off (`eval/loop_experiment/results-2026-10-05.txt`, IDs and counts
+only), and the VM deleted; only the snapshot remains.
+
+| Variant | Real 9: failed | looped | located/note | unlocated | min | Synthetic 20: med F1 | med concept-R | cond F1 | cond concept-R | failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 7 | 7 | 6.6 | 4 | 21 | 0.935 | 0.949 | 0.712 | 0.785 | 1 |
+| prompt | 5 | 6 | 11.0 | 231 | 18 | 0.929 | 0.939 | 0.702 | 0.757 | 1 |
+| penalty | 6 | 5 | 13.4 | 15 | 22 | 0.961 | 1.000 | 0.730 | 0.819 | 0 |
+| guard | 0 | 1 | 18.6 | 240 | 6 | 0.896 | 0.878 | 0.680 | 0.723 | 2 |
+
+Read with care:
+- The 9 real notes were picked for failing, so they are a stress test, not a rate.
+- On 20 synthetic notes, one document moves a score by about 0.03-0.05. Most of these synthetic differences are one
+  or two documents.
+
+**prompt ("list once").** It helps real text a little (5 failures, not 7) and is slightly worse on synthetic. One
+note still filled a list to 200 by cycling. **Drop it.**
+
+**penalty (frequency_penalty 0.3).** Ollama honours it: outputs differ from baseline. It is the only variant better
+on all four synthetic measures, with 0 failures, at about 2.7 s more per note. On real text it barely helps (6
+failures). It changes the loop's shape rather than ending it: identical runs vanish, but lists still fill to 200 by
+cycling through 3-18 distinct quotes. One note ran out of tokens with only 15 mentions, so the budget went somewhere
+inside a string.
+
+**guard (streaming stop).** It is the only variant that ends the real-text failures: 0 of 9 failed, the most entities
+per note, and 3.5x faster. But it is worst on synthetic (F1 -0.04 and -0.03, concept recall -0.07 and -0.06).
+- When it fires it drops every later list, so a medication loop costs the conditions too.
+- Its two-distinct window missed a 7-quote cycle (sepsis-br-162).
+- Streaming alone changed outputs on notes where it never fired: sepsis-br-014 went from 1,466 to 1,707 tokens. So
+  part of the synthetic change is streaming, not the guard.
+
+**Recommend: penalty plus a per-list guard, measured again before any 200-note run.**
+- Keep the penalty, for the synthetic gain at no failures.
+- Extract each list in its own call, with a cycle-aware guard: a loop is the last 24 quotes being at most a third
+  distinct. A loop then costs only that list's tail, never the other lists.
+- Rerun these same 9 + 20 notes against baseline, then the full 200.
+
+Not done yet; Musa to decide.
 
 **2. Sepsis found in 68 of the 113 notes that completed (60%).** Without gold, I can't tell under-reporting from notes
 that never name it. The synthetic condition recall of 0.56 suggests at least some is under-reporting.

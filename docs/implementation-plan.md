@@ -239,6 +239,31 @@ The candidates, to be measured against each other on the same notes rather than 
 - **A loop guard in the client.** Stream the output, stop at the first repeated run, and keep
   what parsed. This is the most code, but it salvages a note whatever the model does.
 
+**Measured, 2026-10-05.** `eval/loop_experiment/` ran all three against baseline on identical
+inputs: 9 real notes chosen for failing, so a stress test rather than a rate, plus 20 synthetic
+notes. The results file is `results-2026-10-05.txt`, IDs and counts only.
+
+| Variant | Real: failed / 9 | Located per note | Synthetic F1, med / cond | Concept recall, med / cond |
+|---|---|---|---|---|
+| baseline | 7 | 6.6 | 0.935 / 0.712 | 0.949 / 0.785 |
+| prompt, list once | 5 | 11.0 | 0.929 / 0.702 | 0.939 / 0.757 |
+| penalty, `frequency_penalty` 0.3 | 6 | 13.4 | **0.961 / 0.730** | **1.000 / 0.819** |
+| guard, streaming stop | **0** | **18.6** | 0.896 / 0.680 | 0.878 / 0.723 |
+
+On 20 synthetic notes, one document moves a score by about 0.03–0.05, so those columns are
+only indicative.
+
+None of the three is enough alone:
+- **The prompt change** does little and is dropped.
+- **The penalty** improves synthetic but only reshapes the loop. Lists still fill to 200, by
+  cycling through several distinct quotes.
+- **The guard** ends the real-text failures. But it costs synthetic recall, because a loop in one
+  list discards every list after it. It also missed a 7-quote cycle, and streaming by itself
+  changes Ollama's output slightly.
+
+The candidate is **the penalty plus per-list extraction, each list with a cycle-aware guard**,
+measured on the same notes before any full rerun.
+
 ## Order of work
 
 Steps 1–6 are built and measured. Only the n2c2 benchmarks sit behind an access queue, and
