@@ -55,7 +55,10 @@ class Pipeline:
         model = client if client is not None else MedGemmaClient(settings)
         return cls(
             Deidentifier(salt=salt, drug_names=index.drug_names),
-            Extractor(model, lexicon=index.lexicon),
+            Extractor(
+                model, lexicon=index.lexicon,
+                frequency_penalty=settings.extraction_frequency_penalty,
+            ),
             CodeAssigner(index, model),
         )
 

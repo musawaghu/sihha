@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     # Bearer key for the inference server. SecretStr keeps it out of reprs,
     # logs and tracebacks.
     llm_api_key: SecretStr | None = None
+    # Applied to the extraction calls only, not code selection. MedGemma loops
+    # on real notes, filling a list with one quote; 0.3 was the one setting that
+    # improved every synthetic measure (eval/loop_experiment/results-2026-10-05.txt).
+    # On its own it turns runs into cycles, so the extraction guard still runs.
+    extraction_frequency_penalty: float = 0.3
 
     @field_validator(
         "deid_recall_gate",
@@ -97,6 +102,15 @@ class Settings(BaseSettings):
     def _unit_interval(cls, v: float) -> float:
         if not 0.0 <= v <= 1.0:
             raise ValueError(f"must be between 0 and 1, got {v}")
+        return v
+
+    @field_validator("extraction_frequency_penalty")
+    @classmethod
+    def _penalty_range(cls, v: float) -> float:
+        # The OpenAI-compatible API accepts -2 to 2; a negative penalty would
+        # encourage repetition, the opposite of why this exists.
+        if not 0.0 <= v <= 2.0:
+            raise ValueError(f"must be between 0 and 2, got {v}")
         return v
 
     @property

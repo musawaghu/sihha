@@ -166,8 +166,11 @@ class ReviewReason(StrEnum):
     UNCODED = "uncoded"
     # The summary names a medication or condition the entity list lacks (FR-25).
     UNGROUNDED_SUMMARY = "ungrounded_summary"
-    # The model returned no usable output for the document at all.
+    # The model returned no usable output for one list, or for the summary.
     EXTRACTION_FAILED = "extraction_failed"
+    # A list was cut short: the model looped, or ran into the token limit, and
+    # only the mentions before that were kept.
+    EXTRACTION_PARTIAL = "extraction_partial"
 
 
 @dataclass(frozen=True, slots=True)
