@@ -1,0 +1,52 @@
+
+== baseline
+  synthetic 20: medication P 1.000 R 0.877 F1 0.935 concept-R 0.949 | condition P 0.987 R 0.557 F1 0.712 concept-R 0.785 | failed 1 | median 14.5s
+  real 9: failed 7, looped 7, guard fired 0, located 6.6/note (distinct 6.4), unlocated 4, 21 min
+    sepsis-br-011: finish=length tok=8192 medi 200/7/1 cond 20/19/1 loop=Y located=0 distinct=0 unlocated=0 168s FAILED
+    sepsis-br-079: finish=stop tok=1349 medi 3/3/1 cond 14/14/1 lab_ 15/12/1 loop=n located=28 distinct=27 unlocated=4 28s
+    sepsis-br-047: finish=length tok=8192 medi 9/9/1 cond 198/19/180 loop=Y located=0 distinct=0 unlocated=0 169s FAILED
+    sepsis-br-154: finish=length tok=8192 medi 200/3/1 cond 12/10/1 lab_ 30/2/29 loop=Y located=0 distinct=0 unlocated=0 170s FAILED
+    sepsis-br-162: finish=length tok=8192 medi 200/7/1 cond 39/8/32 loop=Y located=0 distinct=0 unlocated=0 171s FAILED
+    sepsis-br-137: finish=length tok=8192 medi 200/19/182 cond 10/10/1 lab_ 24/16/9 loop=Y located=0 distinct=0 unlocated=0 168s FAILED
+    sepsis-br-056: finish=length tok=8192 medi 2/2/1 cond 200/50/148 lab_ 29/4/26 loop=Y located=0 distinct=0 unlocated=0 169s FAILED
+    sepsis-br-106: finish=length tok=8192 medi 200/8/190 cond 10/10/1 lab_ 60/5/55 loop=Y located=0 distinct=0 unlocated=0 169s FAILED
+    sepsis-br-014: finish=stop tok=1466 medi 5/5/1 cond 20/20/1 lab_ 6/6/1 loop=n located=31 distinct=31 unlocated=0 30s
+
+== prompt
+  synthetic 20: medication P 1.000 R 0.868 F1 0.929 concept-R 0.939 | condition P 0.986 R 0.545 F1 0.702 concept-R 0.757 | failed 1 | median 14.4s
+  real 9: failed 5, looped 6, guard fired 0, located 11.0/note (distinct 10.8), unlocated 231, 18 min
+    sepsis-br-011: finish=length tok=8192 medi 200/10/1 cond 10/10/1 loop=Y located=0 distinct=0 unlocated=0 176s FAILED
+    sepsis-br-079: finish=stop tok=1357 medi 3/3/1 cond 14/14/1 lab_ 15/12/1 loop=n located=28 distinct=27 unlocated=4 28s
+    sepsis-br-047: finish=length tok=8192 medi 8/8/1 cond 121/32/87 loop=Y located=0 distinct=0 unlocated=0 170s FAILED
+    sepsis-br-154: finish=length tok=8192 medi 200/3/2 cond 41/31/1 loop=Y located=0 distinct=0 unlocated=0 170s FAILED
+    sepsis-br-162: finish=length tok=8192 medi 200/6/1 cond 39/9/31 loop=Y located=0 distinct=0 unlocated=0 172s FAILED
+    sepsis-br-137: finish=stop tok=2140 medi 30/15/1 cond 13/13/1 lab_ 12/12/1 loop=n located=12 distinct=12 unlocated=43 45s
+    sepsis-br-056: finish=length tok=8192 medi 2/2/1 cond 200/5/195 lab_ 2/2/1 loop=Y located=0 distinct=0 unlocated=0 169s FAILED
+    sepsis-br-106: finish=stop tok=7137 medi 10/10/1 cond 200/16/1 lab_ 1/1/1 loop=Y located=28 distinct=27 unlocated=183 147s
+    sepsis-br-014: finish=stop tok=1348 medi 3/3/1 cond 20/20/1 lab_ 9/9/1 loop=n located=31 distinct=31 unlocated=1 28s
+
+== penalty
+  synthetic 20: medication P 1.000 R 0.925 F1 0.961 concept-R 1.000 | condition P 0.987 R 0.580 F1 0.730 concept-R 0.819 | failed 0 | median 17.2s
+  real 9: failed 6, looped 5, guard fired 0, located 13.4/note (distinct 13.1), unlocated 15, 22 min
+    sepsis-br-011: finish=length tok=8192 medi 200/5/1 cond 16/16/1 loop=Y located=0 distinct=0 unlocated=0 202s FAILED
+    sepsis-br-079: finish=stop tok=1238 medi 3/3/1 cond 14/14/1 lab_ 12/6/1 loop=n located=22 distinct=21 unlocated=7 30s
+    sepsis-br-047: finish=length tok=8192 medi 8/8/1 cond 200/10/1 lab_ 21/3/1 loop=Y located=0 distinct=0 unlocated=0 193s FAILED
+    sepsis-br-154: finish=length tok=8192 medi 200/3/1 cond 17/15/1 lab_ 26/6/3 loop=Y located=0 distinct=0 unlocated=0 193s FAILED
+    sepsis-br-162: finish=length tok=8192 medi 200/18/1 cond 41/12/30 loop=Y located=0 distinct=0 unlocated=0 195s FAILED
+    sepsis-br-137: finish=length tok=8192 medi 200/17/1 cond 10/10/1 lab_ 5/5/1 loop=Y located=0 distinct=0 unlocated=0 193s FAILED
+    sepsis-br-056: finish=length tok=8192 medi 2/2/1 cond 12/12/1 lab_ 1/1/1 loop=n located=0 distinct=0 unlocated=0 202s FAILED
+    sepsis-br-106: finish=stop tok=1612 medi 10/8/1 cond 22/22/1 lab_ 13/11/1 loop=n located=37 distinct=35 unlocated=8 38s
+    sepsis-br-014: finish=stop tok=2503 medi 3/3/1 cond 37/37/1 lab_ 22/22/1 loop=n located=62 distinct=62 unlocated=0 59s
+
+== guard
+  synthetic 20: medication P 1.000 R 0.811 F1 0.896 concept-R 0.878 | condition P 0.986 R 0.519 F1 0.680 concept-R 0.723 | failed 2 | median 14.5s
+  real 9: failed 0, looped 1, guard fired 6, located 18.6/note (distinct 16.1), unlocated 240, 6 min
+    sepsis-br-011: finish=guard tok=736 medi 14/13/1 cond 0/0/0 lab_ 0/0/0 loop=n located=0 distinct=0 unlocated=14 16s
+    sepsis-br-079: finish=stop tok=1320 medi 3/3/1 cond 14/14/1 lab_ 15/12/1 loop=n located=28 distinct=27 unlocated=4 28s
+    sepsis-br-047: finish=guard tok=1232 medi 9/9/1 cond 19/19/1 lab_ 0/0/0 loop=n located=28 distinct=28 unlocated=0 26s
+    sepsis-br-154: finish=guard tok=656 medi 14/3/1 cond 0/0/0 lab_ 0/0/0 loop=n located=5 distinct=3 unlocated=9 14s
+    sepsis-br-162: finish=guard tok=7424 medi 200/7/1 cond 8/8/1 lab_ 0/0/0 loop=Y located=33 distinct=15 unlocated=175 155s
+    sepsis-br-137: finish=stop tok=2119 medi 28/14/1 cond 14/14/1 lab_ 13/13/1 loop=n located=24 distinct=24 unlocated=31 44s
+    sepsis-br-056: finish=guard tok=448 medi 2/2/1 cond 6/5/1 lab_ 0/0/0 loop=n located=3 distinct=3 unlocated=5 10s
+    sepsis-br-106: finish=guard tok=528 medi 11/8/1 cond 0/0/0 lab_ 0/0/0 loop=n located=9 distinct=8 unlocated=2 11s
+    sepsis-br-014: finish=stop tok=1707 medi 5/5/1 cond 24/24/1 lab_ 8/8/1 loop=n located=37 distinct=37 unlocated=0 35s
