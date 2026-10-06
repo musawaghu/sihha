@@ -47,6 +47,15 @@ counts and aggregates only. Land the provenance and salt fixes (review items 1 a
 **Recommend (c), then (b).** If the model is looping, (a) only buys a longer loop. If the output is genuinely long,
 (b) also fixes runtime.
 
+*(c) done the same day, and it rules out both (a) and (b): the model loops.* Nine notes were rerun at the largest
+budget the context allows (6 failed, 2 floods, 1 clean control). All nine filled at least one list to its 200-item cap
+with 1–3 distinct quotes. 4 of the 6 failed notes still truncated at about 14k tokens, and a 949-character note
+looped too. Next is to measure three candidates on the same notes plus 20 synthetic ones (no F1 regression):
+- a prompt without "list it twice";
+- a decode-time penalty;
+- a streaming loop guard.
+Detail is in the implementation plan, Next session item 4. Musa to decide.
+
 **2. Sepsis found in 68 of the 113 notes that completed (60%).** Without gold, I can't tell under-reporting from notes
 that never name it. The synthetic condition recall of 0.56 suggests at least some is under-reporting.
 - (a) Score condition recall against the spreadsheet's free-text diagnosis column, as a silver label.
