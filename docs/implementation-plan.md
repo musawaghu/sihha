@@ -16,7 +16,7 @@ a lawyer's review of those licences.
 | Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s. Full report: `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
-| Real text | **First run, 2026-10-05**, on 200 Brazilian sepsis discharge summaries (English translation, no gold). **87 of 200 (44%) produced nothing**, because the extraction JSON hit `llm_max_tokens` (8,192). The failure rate rises with length: 19% under 3,000 characters, 87% over 6,000. Sepsis was named or coded in 68 of the 113 notes that finished. See *Real text* below |
+| Real text | **First run, 2026-10-05**, on 200 Brazilian sepsis discharge summaries (English translation, no gold). **87 of 200 (44%) produced nothing**, because the extraction JSON hit `llm_max_tokens` (8,192). The cause is the model looping (Next session, item 4). The failure rate rises with length: 19% under 3,000 characters, 87% over 6,000. Sepsis was named or coded in 68 of the 113 notes that finished. See *Real text* below |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
 | Everything else | Not started. `api/` and `audit/` are empty packages |
 
@@ -90,7 +90,7 @@ This was the first non-synthetic run, on 2026-10-05:
 | Time | Median 44 s for a note that completes, 172 s for one that fails; 6.4 h in all |
 | Volume, the 113 that completed | Per note: 22.4 conditions, 8.3 medications, 11.3 lab findings. Coded: 66% of conditions and 71% of medications. Lab findings are not coded, by design |
 | Sepsis found (silver) | In **68 of the 113** that completed (60%), 57 of them asserted present. Every patient was selected for suspected or confirmed sepsis |
-| Quotes not found in the note | 2,010 `unlocated_span` items, in 61 notes. The worst eight carry 180–199 each, which looks like the model repeating itself. That is not yet confirmed |
+| Quotes not found in the note | 2,010 `unlocated_span` items, in 61 notes. The worst eight carry 180–199 each: the model repeating itself (confirmed below) |
 | De-ID on already-anonymised text | 3,949 detections, in 200 of 200 notes: date 1,979, vehicle_identifier 772, name 530, certificate_license_number 384, phone 187. Not yet reviewed, so residual identifiers and over-redaction are not yet told apart |
 
 ## Compute: GPU quota, and the VM that works around it
@@ -211,11 +211,33 @@ Formspree caps at 50 submissions a month and fails silently past it.
 **3. Condition recall**, the one gate still failing at 0.72 against 0.85. Do not tune it
 further against synthetic data; the next honest signal is i2b2 2010.
 
-**4. Long notes truncate.** On real text, 44% of notes hit the 8,192-token output budget and
-yield nothing (see *Real text*). Decide on a fix before running any more real text:
-- **A bigger budget** is the cheap test. But it competes with the 16,384-token context, and
-  where the model is repeating itself, more budget only prolongs the loop.
-- **Extracting per section and merging** is the structural fix.
+**4. The model loops on real text.** On real text, 44% of notes hit the 8,192-token output budget
+and yield nothing (see *Real text*).
+
+The diagnosis (2026-10-05) reran 9 notes with the largest budget the context allows. The script
+printed numbers only. The notes were 6 that failed, 2 that flooded with unlocated quotes, and 1
+clean control. **Every one looped.**
+- **How the loops look:** a list fills to the schema's 200-item cap with 1–3 distinct quotes,
+  either the same quote back to back (runs of 160–200) or two or three alternating. Some looped
+  quotes appear nowhere in the note.
+- **More budget doesn't help.** With up to 15,600 tokens, 4 of the 6 failed notes still
+  truncated. The other 2 finished only because their looping lists hit the cap.
+- **Note length isn't the cause.** A 949-character note looped. Long notes fail more because
+  they give the model more chances to fall in, not because their output is genuinely long.
+  So per-section extraction would not fix it.
+- **Whether a given note loops is unstable.** The clean control looped once its surrogates
+  changed with a new salt. The rate is what can be measured.
+- **The 200-item cap can't simply be lowered.** Real notes legitimately need long lists:
+  located condition mentions reach 111 in one note (p95 70).
+
+The candidates, to be measured against each other on the same notes rather than chosen by guess:
+- **The prompt.** "If something is mentioned twice, list it twice" invites the repetition.
+  Asking for each distinct mention once would mean the extraction eval scores distinct
+  concepts.
+- **A decode-time penalty**, such as `frequency_penalty` or `repeat_penalty`. Quotes must still
+  copy exactly.
+- **A loop guard in the client.** Stream the output, stop at the first repeated run, and keep
+  what parsed. This is the most code, but it salvages a note whatever the model does.
 
 ## Order of work
 
