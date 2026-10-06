@@ -1,5 +1,32 @@
 # Todo
 
+## 2026-10-06: fix the extraction loops (penalty plus per-list guard)
+
+Plan approved in plan mode. Combine the two fixes that each helped one side in the three-fix experiment:
+- `frequency_penalty` 0.3 on the extraction calls;
+- one model call per entity list, each with a streaming guard.
+
+A loop then costs only the tail of its own list. The summary gets its own call, given the note plus the located
+mentions in the note's words with their assertion labels (FR-24).
+
+### Code (`fix/extraction-loops`)
+- [x] Tests first: per-list extraction, guard cases (run, alternation, 7-cycle, legitimate repeats, truncation),
+  client streaming (stop, truncation, penalty, retry)
+- [x] `extract.py`: per-list schemas and prompts, `RunawayGuard`, summary call; `client.py`: `frequency_penalty`,
+  streaming with a guard
+- [x] `ReviewReason.EXTRACTION_PARTIAL`; `Settings.extraction_frequency_penalty` = 0.3; `Pipeline.build` and
+  `extraction_eval.py` pass it
+- [x] `pytest` and `ruff` pass (272 passed, 1 xfailed)
+
+### Measure (one unattended VM session)
+- [x] `eval/loop_experiment/compare.py` (gate tested on invented summaries) and `run_all.sh`: old code against new on the same 9 real notes (fixed salt) plus 20 synthetic
+- [ ] Gate: at most 1 of 9 real notes with a failed list, and synthetic F1 and concept recall within 0.03 of the old code
+- [ ] If it passes: 200 synthetic `extraction_eval`, 200 real `run_pipeline` + `sepsis_br_check`
+- [ ] Collect the results, then delete the VM
+
+### Record
+- [ ] Synthetic report in `docs/evals/`; implementation-plan Status, *Real text*, item 4; review section here
+
 ## 2026-10-05: first real-text run, on the Brazilian sepsis discharge summaries
 
 Plan approved in plan mode. Of the three "open-access" sets Musa found, only the Brazilian sepsis summaries (Harvard
