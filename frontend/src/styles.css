@@ -124,6 +124,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--color-text-secondary);
 }
 .loading h1 { margin-bottom: var(--space-2); color: var(--color-text); }
+.loading a { color: var(--color-accent); }
 .loading code {
   font-size: 12px;
   background: var(--color-surface-sunken);

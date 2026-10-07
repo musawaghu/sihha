@@ -42,7 +42,13 @@
 .button-secondary:hover { background: var(--color-surface-sunken); }
 
 .landing .nav-item { text-decoration: none; }
-.landing .nav-cta { margin-left: auto; }
+/* Log in, then the primary action: Design.md puts account controls right. */
+.landing .nav-cta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 @media (max-width: 760px) {
   .landing .nav-items { display: none; }
 }
@@ -84,6 +90,25 @@
   max-width: var(--width-prose);
 }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+
+/* "Built for HIPAA": a caption naming the row, then Design.md's outlined
+   neutral badges. No fill and no colour: these are facts, not alerts. */
+.trust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.trust ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.trust .badge { padding: 2px 6px; }
 
 .landing .section {
   padding-block: var(--space-10) 0;
