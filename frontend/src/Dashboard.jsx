@@ -2,32 +2,44 @@ import { useState } from "react";
 
 import Entities from "./Entities.jsx";
 import NoteView from "./NoteView.jsx";
+import { useResultSet, useResultSets } from "./results.js";
 import Risk from "./Risk.jsx";
-import { useJson } from "./useJson.js";
+import { supabase } from "./supabase.js";
 
 /**
- * Read-only review of precomputed results — the product behind the sign-in
- * that does not exist yet.
+ * Read-only review of precomputed results, behind sign-in.
  *
- * Reached at #/app and linked from nowhere. That is not access control: the
- * data here is synthetic, and when it stops being synthetic this component
- * needs a real gate and an authenticated API in front of it, not a URL nobody
- * has been told about.
+ * Each result set is a bundle published to the private `results` bucket by
+ * scripts/publish_results.py: a synthetic run, or a real-text run such as the
+ * Brazilian sepsis notes. App.jsx only shows this page with a session; the
+ * bucket itself refuses anyone without one.
  */
 export default function Dashboard() {
-  const { data, error } = useJson("demo.json");
+  const { sets, error: listError } = useResultSets();
+  const [chosen, setChosen] = useState(null);
+  const name = chosen ?? sets?.[0] ?? null;
+  const { data, error: loadError } = useResultSet(name);
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
   const [showPhi, setShowPhi] = useState(true);
   const [tab, setTab] = useState("documents");
 
+  const error = listError ?? loadError;
   if (error) {
     return (
       <div className="loading">
-        <h1>No results to show</h1>
+        <h1>Results didn't load</h1>
+        <p>{error}. Refresh the page to try again, or sign in again if it keeps failing.</p>
+      </div>
+    );
+  }
+
+  if (sets && sets.length === 0) {
+    return (
+      <div className="loading">
+        <h1>No results to show yet</h1>
         <p>
-          {error}. Run <code>scripts/run_pipeline.py</code>, then{" "}
-          <code>scripts/export_demo_data.py</code>, to produce it.
+          Publish a run with <code>scripts/publish_results.py</code>, then refresh.
         </p>
       </div>
     );
@@ -63,8 +75,36 @@ export default function Dashboard() {
         </div>
 
         <p className="provenance">
-          Synthetic documents · de-identified before extraction
+          {provenance.corpus ?? "Documents"} · de-identified before extraction
         </p>
+
+        <div className="nav-account">
+          {sets.length > 1 && (
+            <select
+              id="result-set"
+              aria-label="Result set"
+              value={name}
+              onChange={(event) => {
+                setChosen(event.target.value);
+                setCurrent(0);
+                setSelected(null);
+              }}
+            >
+              {sets.map((set) => (
+                <option key={set} value={set}>
+                  {set.replace(/\.json$/, "")}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => supabase.auth.signOut().then(() => (window.location.hash = "#/"))}
+          >
+            Sign out
+          </button>
+        </div>
       </nav>
 
       {tab === "risk" ? (

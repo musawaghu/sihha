@@ -28,10 +28,10 @@ cd "$HERE"
 
 npm run build
 
-# The dashboard is what a signed-in user sees, and there is no sign-in yet.
-# Publishing its data would put the unfinished review tool one URL fragment
-# away from anyone. The landing page's own example lives in preview.json and
-# the scored admissions in cohort.json; both stay.
+# The dashboard reads its result sets from the private Supabase bucket, behind
+# sign-in, never from this site. A local demo.json left in public/ must not
+# ship. The landing page's own example lives in preview.json and the scored
+# admissions in cohort.json; both stay.
 rm -f dist/demo.json
 
 rm -rf "$STAGE"
