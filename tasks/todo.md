@@ -1,6 +1,36 @@
 # Todo
 
-## 2026-10-06: fix the extraction loops (penalty plus per-list guard)
+## 2026-10-08: explain the code (architecture doc and guide comments)
+
+Plan approved in plan mode. Musa wants to follow his own codebase. Decided with him:
+- a repo doc with Mermaid flowcharts;
+- "guide" comment density;
+- scope limited to `src/sihha/` and `scripts/` (eval and the frontend are explained in the doc, not commented).
+
+- [x] `docs/architecture.md` covers:
+  - the big picture, where ingestion starts, and each pipeline stage with its file and function;
+  - the model client, the record written, the risk model and the path to the website;
+  - how each number is measured, the safety switches, and an index of every Python file;
+  - three flowcharts.
+- [x] README links to it under the pipeline table
+- [x] Guide comments in 20 files:
+  - a "Where this fits" paragraph in each module docstring;
+  - a docstring on each function and class that lacked one, unless its name already says it;
+  - `# Step N` markers on the main flows.
+- [x] Pydantic schemas get `#` comments, never docstrings. Pydantic copies a class docstring into the JSON schema,
+  and that schema is sent to the model.
+
+### Review (2026-10-08)
+- **Behavior is unchanged, and checked.** For each of the 20 files, the AST on `main` and on the branch are
+  identical once docstrings are removed. The 10 model-facing JSON schemas are byte-identical, and `pytest` and
+  `ruff` pass.
+- **The flowcharts and paths are checked.** All three render with Mermaid 11 and were looked at. Every file and
+  function the doc names exists.
+- **One visible change:** scripts print their module docstring as `--help`, so `--help` now includes the "Where
+  this fits" paragraph.
+- **Spotted, not changed (existing text):**
+  - `src/sihha/__init__.py` still calls the output "OMOP-formatted", though OMOP was dropped;
+  - `ClinicalEntity`'s docstring says "a medication or condition", though lab findings are entities too.
 
 Plan approved in plan mode. Combine the two fixes that each helped one side in the three-fix experiment:
 - `frequency_penalty` 0.3 on the extraction calls;
