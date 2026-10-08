@@ -7,6 +7,10 @@ note or the output is printed: only token counts, mention counts per list,
 repetition statistics and how many quotes can be found in the note.
 
     .venv/bin/python diagnose.py ids.txt
+
+Written against the single-call extractor (main at 390ce5e): it imports
+`ExtractionOutput`, which the per-list extractor replaced. Kept for the record of
+the numbers it produced; run it from a checkout of that commit.
 """
 
 import json

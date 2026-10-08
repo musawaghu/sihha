@@ -21,7 +21,14 @@ from sihha.coding.lookup import ICD10CM, RXNORM, CodeEntry, CodeIndex
 from sihha.config import DataSource, Settings, get_settings
 from sihha.domain import AssertionStatus, Document, EntityType
 from sihha.pipeline.run import Pipeline
-from sihha.pipeline.stages.extract import ConditionMention, ExtractionOutput, MedicationMention
+from sihha.pipeline.stages.extract import (
+    ConditionMention,
+    ConditionsOutput,
+    LabFindingsOutput,
+    MedicationMention,
+    MedicationsOutput,
+    SummaryOutput,
+)
 from tests.fakes import FakeClient
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -42,18 +49,21 @@ NOTE = (
     "1. furosemide 40 mg PO daily\n"
 )
 
-EXTRACTION = ExtractionOutput(
-    medications=[
+# What the faked model returns for each extraction call: one per list, then the summary.
+EXTRACTION = {
+    MedicationsOutput: MedicationsOutput(medications=[
         MedicationMention(quote="furosemide", name="furosemide", dosage="40 mg",
                           frequency="daily", route="PO", assertion=AssertionStatus.PRESENT)
-    ],
-    conditions=[
+    ]),
+    ConditionsOutput: ConditionsOutput(conditions=[
         ConditionMention(quote="congestive heart failure", name="congestive heart failure",
                          assertion=AssertionStatus.PRESENT)
-    ],
-    lab_findings=[],
-    summary="Admitted with congestive heart failure; discharged on furosemide.",
-)
+    ]),
+    LabFindingsOutput: LabFindingsOutput(lab_findings=[]),
+    SummaryOutput: SummaryOutput(
+        summary="Admitted with congestive heart failure; discharged on furosemide."
+    ),
+}
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +84,7 @@ def index_path(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def client():
-    return FakeClient({ExtractionOutput: EXTRACTION,
+    return FakeClient({**EXTRACTION,
                        SelectionOutput: SelectionOutput(selections=[{"item": 1, "code": "I50"}])})
 
 

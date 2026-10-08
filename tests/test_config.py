@@ -71,6 +71,16 @@ def test_a_set_salt_is_used_and_kept_out_of_reprs():
     assert "a-private-salt" not in repr(settings)
 
 
+def test_the_extraction_penalty_defaults_to_the_measured_value():
+    assert Settings(_env_file=None).extraction_frequency_penalty == 0.3
+
+
+@pytest.mark.parametrize("value", [-0.1, 2.1])
+def test_the_extraction_penalty_stays_in_the_api_range(value):
+    with pytest.raises(ValueError):
+        Settings(extraction_frequency_penalty=value)
+
+
 @pytest.mark.parametrize("value", [-0.1, 1.1])
 def test_threshold_validation_rejects_values_outside_unit_interval(value):
     with pytest.raises(ValueError):

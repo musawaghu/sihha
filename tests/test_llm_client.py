@@ -246,3 +246,92 @@ def test_malformed_server_response_raises():
         _client(lambda r: httpx.Response(200, json={"unexpected": True})).complete_json(
             "s", "u", Answer
         )
+
+
+# --- Penalty and streaming with a guard --------------------------------------
+
+
+def _sse(content: str, finish_reason: str = "stop", pieces: int = 40) -> httpx.Response:
+    """A streamed reply: `content` split into `pieces` chunks, as Ollama sends it."""
+    size = max(1, -(-len(content) // pieces))
+    chunks = [content[i : i + size] for i in range(0, len(content), size)]
+    events = [{"choices": [{"delta": {"content": c}, "finish_reason": None}]} for c in chunks]
+    events.append({"choices": [{"delta": {}, "finish_reason": finish_reason}]})
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+    return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+
+def test_frequency_penalty_is_sent_only_when_set():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return _reply('{"value": 1}')
+
+    _client(handler).complete_json("s", "u", Answer)
+    _client(handler).complete_json("s", "u", Answer, frequency_penalty=0.3)
+    assert "frequency_penalty" not in bodies[0]
+    assert bodies[1]["frequency_penalty"] == 0.3
+
+
+def test_a_guarded_call_streams_and_parses_the_finished_output():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return _sse('{"value": 12}')
+
+    result = _client(handler).complete_json("s", "u", Answer, guard=lambda c, t: None)
+    assert result.value == 12
+    assert bodies[0]["stream"] is True and bodies[0]["temperature"] == 0.0
+
+
+def test_the_guard_can_stop_the_stream_and_its_salvage_is_used():
+    seen = []
+
+    def guard(content: str, truncated: bool) -> str | None:
+        seen.append((len(content), truncated))
+        return '{"value": 1}' if len(content) >= 16 else None
+
+    padded = '{"value": ' + " " * 60 + "99}"
+    result = _client(lambda r: _sse(padded)).complete_json("s", "u", Answer, guard=guard)
+    assert result.value == 1
+    assert all(not truncated for _, truncated in seen)  # stopped mid-stream, not at the end
+
+
+def test_a_stream_cut_by_the_token_limit_goes_to_the_guard():
+    calls = []
+
+    def guard(content: str, truncated: bool) -> str | None:
+        calls.append(truncated)
+        return '{"value": 5}' if truncated else None
+
+    result = _client(lambda r: _sse('{"val', finish_reason="length", pieces=2)).complete_json(
+        "s", "u", Answer, guard=guard
+    )
+    assert result.value == 5
+    assert calls[-1] is True
+
+
+def test_a_stream_cut_by_the_token_limit_with_nothing_to_salvage_raises():
+    with pytest.raises(LLMError, match="llm_max_tokens"):
+        _client(lambda r: _sse('{"val', finish_reason="length", pieces=2)).complete_json(
+            "s", "u", Answer, guard=lambda c, t: None
+        )
+
+
+def test_a_streamed_cold_start_503_is_retried():
+    responses = iter([httpx.Response(503), _sse('{"value": 4}')])
+    result = _client(lambda r: next(responses)).complete_json(
+        "s", "u", Answer, guard=lambda c, t: None
+    )
+    assert result.value == 4
+
+
+def test_a_streamed_client_error_does_not_leak_the_body():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, text="bad request: <echo of the clinical note>")
+
+    with pytest.raises(LLMError) as excinfo:
+        _client(handler).complete_json("s", "u", Answer, guard=lambda c, t: None)
+    assert "clinical note" not in str(excinfo.value)

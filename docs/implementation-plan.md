@@ -13,10 +13,10 @@ a lawyer's review of those licences.
 | De-identification | **Gate met** — 1.000 span recall on synthetic, all 18 categories, 72 ms/doc. Category recall 0.975. Over-redactions 1.5% of predictions, down from 4.4%. Realistic surrogates with per-document date shifting (step 2 done) |
 | Synthetic generator | **Working** — gold PHI and entity annotations, all 18 categories |
 | Steps 1, 3, 4, 5 | **Built and scored against the real model** on all 200 synthetic notes, on an L4. Medications clear the 0.85 gate; conditions do not — see below |
-| Extraction quality | On **200 synthetic notes**. Medications F1 **0.948** (P 0.978, R 0.919), assertion 0.989, code 0.990. Conditions F1 **0.716** (P 0.985, R 0.563), assertion 0.776, code 0.854, retriever recall@5 0.876. 5 of 200 extraction failures; median 17.6 s/note, p95 22.4 s. Full report: `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
+| Extraction quality | On **200 synthetic notes**, with one call per list (the loop fix, 2026-10-06). Medications F1 **0.964** (P 0.999, R 0.932), assertion 0.999, code 0.965. Conditions F1 **0.770** (P 0.976, R 0.636), assertion 0.803, code 0.839, retriever recall@5 0.862. 0 of 200 extraction failures, 16 lists cut short; median 27.2 s/note, p95 51.2 s. Quotes not found in their note rose from 4 to 257, not yet explained. Full report: `docs/evals/2026-10-06-extraction-synthetic-200.txt`. The single-call figures before it (medications 0.948, conditions 0.716, 5 failures, median 17.6 s) are in `docs/evals/2026-09-29-extraction-synthetic-200.txt` |
 | Cloud Run deployment | **Written, not deployed** — `deploy/medgemma/`. Blocked on GPU quota; an L4 VM stands in |
 | Code index | **Working** — CMS ICD-10-CM FY2026 + RxNorm prescribable; retriever recall@5 15/15 on synthetic canonical names; all 30 synthetic gold codes verified |
-| Real text | **First run, 2026-10-05**, on 200 Brazilian sepsis discharge summaries (English translation, no gold). **87 of 200 (44%) produced nothing**, because the extraction JSON hit `llm_max_tokens` (8,192). The cause is the model looping (Next session, item 4). The failure rate rises with length: 19% under 3,000 characters, 87% over 6,000. Sepsis was named or coded in 68 of the 113 notes that finished. See *Real text* below |
+| Real text | **Loop fix, 2026-10-06.** On the same 103 notes, notes whose extraction failed fell from 46 to 1, and sepsis was found in 68 instead of 30. It is slow, at a mean of 171 s a note, so the 5-hour limit stopped the run at 103 of 200. **First run, 2026-10-05**, on 200 Brazilian sepsis discharge summaries (English translation, no gold). **87 of 200 (44%) produced nothing**, because the extraction JSON hit `llm_max_tokens` (8,192). The cause is the model looping (Next session, item 4). The failure rate rises with length: 19% under 3,000 characters, 87% over 6,000. Sepsis was named or coded in 68 of the 113 notes that finished. See *Real text* below |
 | Readmission model | **Working, gate met** — AUROC 0.671 on held-out patients, PR-AUC 0.232 (11.4% positive rate). Split by patient, expired and hospice encounters dropped, SHAP verified additive |
 | Everything else | Not started. `api/` and `audit/` are empty packages |
 
@@ -92,6 +92,37 @@ This was the first non-synthetic run, on 2026-10-05:
 | Sepsis found (silver) | In **68 of the 113** that completed (60%), 57 of them asserted present. Every patient was selected for suspected or confirmed sepsis |
 | Quotes not found in the note | 2,010 `unlocated_span` items, in 61 notes. The worst eight carry 180–199 each: the model repeating itself (confirmed below) |
 | De-ID on already-anonymised text | 3,949 detections, in 200 of 200 notes: date 1,979, vehicle_identifier 772, name 530, certificate_license_number 384, phone 187. Not yet reviewed, so residual identifiers and over-redaction are not yet told apart |
+
+### Rerun with the loop fix, 2026-10-06
+
+This is the same corpus and the same L4, with one call per list, `frequency_penalty` 0.3 and the runaway guard
+(Next session, item 4). The VM's 5-hour limit stopped it after **103 of 200 notes**, so both columns below cover
+those same 103 notes. The report is `eval/sepsis_br_check.py`, kept in the gitignored `eval/results/`.
+
+| Same 103 notes | First run | Loop fix |
+|---|---|---|
+| Extraction failed | 46 (45%) | **1** (the summary hit the token limit; its lists finished) |
+| Lists cut short (kept what had finished) | — | 76, in 55 notes: 60 stopped by the guard, 16 at the 8,192-token limit |
+| Per note: conditions / medications / lab findings | 11.9 / 5.0 / 6.4 | 31.3 / 13.7 / 25.4 |
+| Coded: conditions / medications | 69% / 70% | 57% / 55% |
+| Sepsis found (silver), any assertion | 30 (29%) | **68 (66%)**, 60 of them present |
+| Quotes not found in the note | 1,367, in 30 notes | 3,056, in 81 notes |
+| Seconds per note | median 167, p90 173 | median 138, p90 375, max 629 |
+
+What this shows:
+- **The loop fix works on real text.** Almost every note now yields entities, and the sepsis cohort is found twice
+  as often.
+- **Most "quotes not found" are surplus repeats, not invented text.** 2,333 of the 3,056 occur in the note but were
+  listed more times than they appear there. These are short loops under the guard's threshold. They never become
+  entities, but they fill the review queue. Only 723 are absent from the note (conditions 278, lab findings 425,
+  medications 20), against 498 before, while located mentions tripled. That is 7% of all quotes, down from 13%.
+  Counted by case-insensitive match on the first 80 characters, so the split is approximate.
+- **Coding rates fell** as the lists grew. That is consistent with the extra mentions being harder ones, but it is
+  unverified without gold.
+- **It is slow.** The 103 notes took 4.9 h, a mean of 171 s each:
+  - The 15 notes with a list at the token limit took a median of 313 s, a third of all the time.
+  - The 48 notes with no list cut short still took a median of 87 s, three times the synthetic median. Real notes are
+    longer and carry about three times as many mentions, so most of the time is real output, not loops.
 
 ## Compute: GPU quota, and the VM that works around it
 
@@ -263,6 +294,21 @@ None of the three is enough alone:
 
 The candidate is **the penalty plus per-list extraction, each list with a cycle-aware guard**,
 measured on the same notes before any full rerun.
+
+**Built and measured, 2026-10-06.** The candidate is implemented on `fix/extraction-loops`. It ran against the old
+code on the same 9 + 20 notes with the same salt (`eval/loop_experiment/results-2026-10-06.txt`, IDs and counts
+only), and passed the scripted gate:
+- **Real notes with a failed list:** 5 of 9 → **0**. Located mentions per note went from 15.7 to 66.7. 10 lists were
+  cut short and kept what had finished.
+- **Synthetic F1, medications / conditions:** 0.935 / 0.712 → 0.945 / 0.751. Concept recall went from 0.949 / 0.785
+  to 0.969 / 0.808.
+
+The full runs followed. On 200 synthetic notes, medications score 0.964 and conditions 0.770, with 0 failures (see
+Status). On real text, 1 of 103 notes failed, against 46 (see *Real text*). The loops are fixed as a failure. What's
+left is cost:
+- **Speed.** Real notes average 171 s. A third of that goes to the 15 notes with a list that ran to the token limit.
+  Most of the rest is genuine output.
+- **Surplus repeats.** These are 2,333 review items from quotes listed more often than they occur.
 
 ## Order of work
 
