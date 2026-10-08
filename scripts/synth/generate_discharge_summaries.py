@@ -9,6 +9,10 @@ ingestion stage end to end.
 Output lands under data/, which is gitignored. Synthetic data is not sensitive,
 but keeping all corpora under one ignored path means a stray `git add -A` can
 never commit clinical text regardless of which corpus is in the working tree.
+
+Where this fits: the start of every synthetic measurement. The notes come
+from `sihha/synth/generator.py`; the corpus.jsonl written here is the input
+to `run_pipeline.py` and to the eval harnesses, which score against its gold.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from sihha.synth.generator import generate_corpus  # noqa: E402
 
 
 def serialize(doc: AnnotatedDocument) -> dict:
+    """One generated note and its gold annotations as a plain dict, for one JSON line."""
     return {
         "document_id": doc.document_id,
         "text": doc.text,
@@ -57,6 +62,7 @@ def serialize(doc: AnnotatedDocument) -> dict:
 
 
 def main() -> int:
+    """Generate the corpus, write it, and check all 18 PHI categories appear."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=100, help="documents to generate")
     parser.add_argument("--seed", type=int, default=0, help="RNG seed (keep fixed for eval)")

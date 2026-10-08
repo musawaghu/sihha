@@ -18,6 +18,12 @@ category only matters for audit reporting. The eval harness reports both
 `span recall` (did we catch it at all) and `category recall` (did we also label
 it right), because conflating them would either overstate safety or understate
 it.
+
+Where this fits: step 1 of `pipeline/run.py`. Detection combines Presidio's
+built-in recognizers, the custom ones in `recognizers.py`, and the rules in
+this file; replacement draws realistic fakes from `synth/surrogates.py`. The
+redacted `Document` goes on to `extract.py`; the surrogate map goes back to
+the caller. `eval/deid_eval.py` scores `detect()` against synthetic gold.
 """
 
 from __future__ import annotations
@@ -336,6 +342,7 @@ class Deidentifier:
 
     def detect(self, text: str) -> list[PHISpan]:
         """Return the PHI spans found in `text`, resolved and non-overlapping."""
+        # Step 1: run Presidio, with the custom recognizers registered in __init__.
         results = self._analyzer.analyze(
             text=text, language="en", score_threshold=self._min_score
         )
@@ -343,10 +350,12 @@ class Deidentifier:
         # order, and a field label states the category outright where a
         # recogniser only infers it from shape. "MRN: 6088743" was being
         # redacted as a date, because seven digits also read as one.
+        # Step 2: collect candidates from this file's rules, then Presidio's hits.
         candidates = self._labelled_field_spans(text)
         candidates.extend(self._title_name_spans(text))
         candidates.extend(self._place_context_spans(text))
         candidates.extend(self._to_phi_spans(text, results))
+        # Step 3: where candidates overlap, keep one per cluster.
         return self._resolve_overlaps(candidates)
 
     def deidentify(self, document: Document) -> tuple[Document, dict[str, str]]:
@@ -356,8 +365,11 @@ class Deidentifier:
         than stored so the caller can encrypt it under the client's key --
         the platform must never hold it in plaintext (FR-4).
         """
+        # Step 1: find every identifier.
         spans = self.detect(document.text)
+        # Step 2: pick this document's date shift, so all its dates move together.
         shift = self._date_shift(document.document_id)
+        # Step 3: swap each identifier for a fake and recompute the offsets.
         redacted_text, surrogate_map, placed = self._apply_surrogates(
             document.text, spans, shift
         )
@@ -366,6 +378,7 @@ class Deidentifier:
     # --- Detection internals ----------------------------------------------
 
     def _to_phi_spans(self, text: str, results: list[RecognizerResult]) -> list[PHISpan]:
+        """Turn Presidio's hits into `PHISpan`s, dropping the ones that are clinical text."""
         spans: list[PHISpan] = []
         for result in results:
             category = _ENTITY_TO_CATEGORY.get(result.entity_type)
@@ -570,6 +583,7 @@ class Deidentifier:
 
     @staticmethod
     def _looks_like_fax(text: str, start: int) -> bool:
+        """Whether "fax" appears just before a phone number, so it is filed as FAX."""
         window = text[max(0, start - _FAX_LOOKBACK) : start].lower()
         return any(word in window for word in _FAX_CONTEXT)
 

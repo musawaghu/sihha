@@ -17,6 +17,10 @@ Only synthetic and Brazilian sepsis results may leave this machine this way.
 The agreements for n2c2, Indiana and MIMIC, and HIPAA for client data, do not
 allow storing them with a third party, so those stamps are refused before
 anything is sent.
+
+Where this fits: after `run_pipeline.py`. It builds the bundle with
+`export_demo_data.build_bundle()` and uploads it; `frontend/src/Dashboard.jsx`
+downloads it for a signed-in user. On hold until the Supabase project exists.
 """
 
 from __future__ import annotations
@@ -49,6 +53,8 @@ _ENV_FILE: str | None = ".env"
 
 
 class _Supabase(BaseSettings):
+    """The Supabase URL and service-role key, from the environment or the root .env."""
+
     model_config = SettingsConfigDict(env_file_encoding="utf-8", extra="ignore")
 
     supabase_url: str | None = None
@@ -56,10 +62,13 @@ class _Supabase(BaseSettings):
 
 
 def _client() -> httpx.Client:
+    """The HTTP client for the upload; tests replace it with a fake."""
     return httpx.Client(timeout=120.0)
 
 
 def main() -> int:
+    """Check a results file may leave this machine, then upload it as a named set."""
+    # Step 1: read the options and the results file.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--name", default=None, help="set name; defaults to the data source")
@@ -78,6 +87,7 @@ def main() -> int:
         print(f"no documents in {args.results}")
         return 2
 
+    # Step 2: refuse restricted or mixed data.
     # The stamp run_pipeline.py writes decides what may leave. Records from
     # before the stamp existed count as whatever this shell says.
     shell = get_settings().data_source.value
@@ -95,6 +105,7 @@ def main() -> int:
         return 2
     (source,) = sources
 
+    # Step 3: check the set name and the Supabase settings.
     name = args.name if args.name is not None else source
     if not _NAME.fullmatch(name):
         print(f"refusing to publish: set name {name!r} may use letters, digits, _ and - only")
@@ -111,6 +122,7 @@ def main() -> int:
               "since the service key travels with it")
         return 2
 
+    # Step 4: build the bundle and upload it, replacing any set with this name.
     bundle = build_bundle(
         documents, args.data, corpus=f"{len(documents)} {ALLOWED[source]}",
         model=args.model, seed=args.seed, examples=args.examples,

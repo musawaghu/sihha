@@ -15,6 +15,11 @@ spans and dashboard highlights all index into it.
 
 CCD/C-CDA XML (FR-1) is not handled yet. It needs a hardened XML parser
 (defusedxml) before it can accept client files.
+
+Where this fits: the first stage. `scripts/run_pipeline.py` calls
+`from_text` or `from_pdf` for each input file or corpus line, and hands the
+resulting `Document` to `pipeline/run.py`. A file that fails here raises
+`IngestError` and is skipped; it never reaches de-identification.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ class IngestError(ValueError):
 
 
 def from_text(document_id: str, data: bytes) -> Document:
+    """Turn the raw bytes of a plain-text note into a sanitised `Document`."""
     _check_size(data)
     try:
         text = data.decode("utf-8-sig")
@@ -50,7 +56,10 @@ def from_text(document_id: str, data: bytes) -> Document:
 
 
 def from_pdf(document_id: str, data: bytes) -> Document:
+    """Pull the text layer out of a PDF and turn it into a sanitised `Document`."""
     _check_size(data)
+    # Every real PDF starts with this marker; checking it first rejects a
+    # mislabelled file before the parser ever sees it.
     if not data.startswith(b"%PDF-"):
         raise IngestError("file is not a PDF")
     try:
@@ -78,11 +87,13 @@ def sanitise(text: str) -> str:
 
 
 def _check_size(data: bytes) -> None:
+    """Reject a file over `MAX_BYTES` before any parsing work is done on it."""
     if len(data) > MAX_BYTES:
         raise IngestError(f"file is {len(data):,} bytes; the limit is {MAX_BYTES:,}")
 
 
 def _document(document_id: str, raw: str, source_format: str) -> Document:
+    """Sanitise decoded text, apply the empty and length checks, and wrap it in a `Document`."""
     text = sanitise(raw)
     if not text:
         raise IngestError("document is empty")

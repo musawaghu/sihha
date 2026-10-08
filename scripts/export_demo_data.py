@@ -14,6 +14,14 @@ produce the other.
 
 Synthetic notes only. A public demo may not serve n2c2, Indiana or client
 text, so this script refuses any other data source.
+
+Where this fits: the bridge from a pipeline run to the website. It reads the
+results JSONL from `run_pipeline.py`, trains and scores the risk model with
+`sihha/ml/readmission.py`, and writes three files to `frontend/public/`:
+`preview.json` (the landing page's example note) and `cohort.json` (the risk
+cohort), which `Landing.jsx` fetches, plus `demo.json`, the full bundle, which
+is gitignored and kept for local checks. `build_bundle()` is shared with
+`publish_results.py`, which sends the same bundle to the private dashboard.
 """
 
 from __future__ import annotations
@@ -95,6 +103,8 @@ def readable(feature: str, value: object) -> str:
 
 
 def risk_section(data_path: Path, seed: int, examples: int) -> dict:
+    """Train the risk model and return its scores, top drivers and an example cohort."""
+    # Step 1: train on the training patients, score the held-out ones.
     dataset = load_dataset(data_path)
     train_set, test_set = split(dataset, seed=seed)
     model = train(train_set, seed=seed)
@@ -105,11 +115,13 @@ def risk_section(data_path: Path, seed: int, examples: int) -> dict:
     # a triage list is only honest if the quiet admissions are in it too.
     # Evenly spaced percentiles rather than the top N, which would imply the
     # model finds a ward full of high-risk patients.
+    # Step 2: pick the example admissions to show.
     order = predicted.argsort()
     last = len(order) - 1
     positions = [int(order[round(i * last / (examples - 1))]) for i in range(examples)]
     positions.sort(key=lambda p: -predicted[p])
 
+    # Step 3: everything the cohort table and its explanations display.
     return {
         "source": "UCI Diabetes 130-US Hospitals (CC BY 4.0), held-out patients",
         "auroc": round(scores.auroc, 3),
@@ -201,6 +213,8 @@ def build_bundle(
 
 
 def main() -> int:
+    """Check the results are synthetic, then write the website's data files."""
+    # Step 1: read the command-line options.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("data/results/demo.jsonl"))
     parser.add_argument("--data", type=Path, default=Path("data/diabetic_data.csv"))
@@ -213,6 +227,8 @@ def main() -> int:
     parser.add_argument("--preview-chars", type=int, default=1100)
     args = parser.parse_args()
 
+    # Step 2: refuse anything but synthetic data, by the shell setting and by
+    # each record's stamp.
     source = get_settings().data_source.value
     if source != "synthetic":
         print(f"refusing to export a {source} corpus: a demo serves synthetic text only")
@@ -239,6 +255,7 @@ def main() -> int:
             )
             return 2
 
+    # Step 3: build the full bundle, then cut the two public files from it.
     bundle = build_bundle(
         documents, args.data, corpus=f"{len(documents)} synthetic notes",
         model=args.model, seed=args.seed, examples=args.examples,

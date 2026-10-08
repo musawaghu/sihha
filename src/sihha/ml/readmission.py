@@ -24,6 +24,12 @@ Diagnoses arrive as **ICD-9** here, while the extraction pipeline produces
 ICD-10. ICD-9 is collapsed to nine condition groups -- see `icd9_group`.
 Mapping ICD-10 onto the same groups is planned but not built yet; it is what
 will make a model trained here usable on notes.
+
+Where this fits: separate from the note pipeline -- nothing in
+`pipeline/` calls it yet. `scripts/export_demo_data.py` trains and scores it
+for the website's risk cohort, and `eval/model_eval.py` measures it against
+the AUROC gate. Order of use: `load_dataset` -> `split` -> `train` ->
+`evaluate`, then `attributions` and `explain_encounter` for the reasons.
 """
 
 from __future__ import annotations
@@ -91,10 +97,12 @@ class Dataset:
     patients: pd.Series
 
     def __len__(self) -> int:
+        """The number of encounters."""
         return len(self.labels)
 
     @property
     def positive_rate(self) -> float:
+        """The share of encounters readmitted within 30 days."""
         return float(self.labels.mean())
 
 
@@ -181,12 +189,16 @@ def load_dataset(path: Path) -> Dataset:
     """Read `diabetic_data.csv` and build the modelling frame."""
     frame = pd.read_csv(path, dtype=str)
 
+    # Step 1: drop encounters that could never be readmitted (death, hospice).
     keep = ~frame["discharge_disposition_id"].isin(_NO_READMISSION_POSSIBLE)
     frame = frame[keep].copy()
 
+    # Step 2: collapse each diagnosis code to its condition group.
     for column in ("diag_1", "diag_2", "diag_3"):
         frame[f"{column}_group"] = frame[column].map(icd9_group)
 
+    # Step 3: keep only the chosen features, typed as numbers or categories,
+    # and label each encounter 1 if readmitted within 30 days.
     features = pd.DataFrame(index=frame.index)
     for column in NUMERIC_FEATURES:
         features[column] = pd.to_numeric(frame[column])
@@ -213,9 +225,12 @@ def split(dataset: Dataset, *, test_size: float = 0.2, seed: int = 42) -> tuple[
 
 def train(dataset: Dataset, *, seed: int = 42, max_iter: int = 300) -> RiskModel:
     """Fit the risk model on one-hot encoded features."""
+    # Each category becomes its own 0/1 column ("age_[60-70)", "age_[70-80)", ...).
     encoded = pd.get_dummies(
         dataset.features, columns=list(CATEGORICAL_FEATURES), dtype=np.float64
     )
+    # Gradient-boosted trees; 10% of the training rows are held back to decide
+    # when adding trees stops helping.
     classifier = HistGradientBoostingClassifier(
         learning_rate=0.05,
         max_iter=max_iter,
@@ -299,6 +314,7 @@ def _source_features(columns: pd.Index) -> list[str]:
 
 
 def _subset(dataset: Dataset, positions: np.ndarray) -> Dataset:
+    """The rows of `dataset` at `positions`, with features, labels and patients kept aligned."""
     return Dataset(
         features=dataset.features.iloc[positions],
         labels=dataset.labels.iloc[positions],

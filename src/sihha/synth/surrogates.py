@@ -72,6 +72,11 @@ class SurrogateGenerator:
     def __init__(self, seed: int = 0) -> None:
         self._rng = random.Random(seed)
 
+    # Each method below returns one new fake value of the kind its name says.
+    # Values that look real but cannot be (555-01xx phones, never-issued SSNs,
+    # documentation-only IPs) are noted where they are made. `CATEGORY_GENERATORS`
+    # at the bottom of the file says which method stands in for each PHI category.
+
     # --- Names -------------------------------------------------------------
 
     def patient_name(self) -> str:
@@ -127,6 +132,7 @@ class SurrogateGenerator:
         return self.format_date(actual), actual
 
     def format_date(self, d: date) -> str:
+        """`d` written in one of four common formats, picked at random."""
         style = self._rng.randint(0, 3)
         if style == 0:
             return d.strftime("%m/%d/%Y")

@@ -12,6 +12,11 @@ The surrogate map is not written. It reverses de-identification, so it is
 the one output that must be encrypted under the client's key or discarded
 (FR-4); this batch tool discards it. A file that fails ingestion is reported
 and skipped rather than stopping the batch.
+
+Where this fits: the start of a batch run. Each input goes through
+`pipeline/stages/ingest.py`, then `pipeline/run.py` (de-identify, extract,
+code). The output JSONL is what `export_demo_data.py`, `publish_results.py`
+and `eval/sepsis_br_check.py` read.
 """
 
 from __future__ import annotations
@@ -54,6 +59,7 @@ def read_documents(source: Path):
 
 
 def serialise(document: Document, data_source: str) -> dict:
+    """One processed document as a plain dict, ready to write as a JSON line."""
     return {
         "document_id": document.document_id,
         # The export decides what may go public from this stamp, not from the
@@ -74,6 +80,8 @@ def serialise(document: Document, data_source: str) -> dict:
 
 
 def main() -> int:
+    """Run every input document through the pipeline and write the results file."""
+    # Step 1: read the command-line options.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -84,6 +92,8 @@ def main() -> int:
     if not args.input.exists():
         print(f"input not found: {args.input}", file=sys.stderr)
         return 2
+    # Step 2: build the pipeline. This is where a missing salt or a disallowed
+    # model endpoint stops the run, before any document is read.
     settings = get_settings()
     pipeline = Pipeline.build(settings, args.index)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +103,8 @@ def main() -> int:
     # own partial output in <out>.partial to inspect).
     partial = args.out.with_name(args.out.name + ".partial")
     processed = rejected = 0
+    # Step 3: ingest each document, run it through the pipeline, and write one
+    # JSON line per document; a file that failed ingestion is counted and skipped.
     with partial.open("w", encoding="utf-8") as out:
         for document_id, item in read_documents(args.input):
             if args.limit is not None and processed + rejected >= args.limit:
@@ -109,6 +121,7 @@ def main() -> int:
                 f"{len(result.review_items)} for review, {result.metadata['processing_seconds']}s",
                 file=sys.stderr,
             )
+    # Step 4: the batch finished, so the results replace the previous file.
     partial.replace(args.out)
 
     print(f"Wrote {processed} documents to {args.out} ({rejected} rejected)")

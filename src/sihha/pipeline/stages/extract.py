@@ -29,6 +29,11 @@ another prompt. The summary call is given found mentions as the note's own
 words with a fixed status label, not as the model's text. A note that talks
 the model into saying something else yields either invalid output (review) or
 quotes that do not locate (review).
+
+Where this fits: step 2 of `pipeline/run.py`, after de-identification. Every
+model call goes through `llm/client.py`. The entities it returns carry spans
+into the de-identified text and move on to `coding/assign.py` for codes.
+`eval/extraction_eval.py` scores this stage against the synthetic gold.
 """
 
 from __future__ import annotations
@@ -68,8 +73,12 @@ _WORD = re.compile(r"[a-z0-9]+(?:['-][a-z0-9]+)*")
 # --- Output schemas ----------------------------------------------------------
 # One schema per call. Field order is generation order under constrained
 # decoding. Length caps bound what a manipulated or runaway model can return.
+# They carry `#` comments, never docstrings: Pydantic copies a class docstring
+# into the JSON schema, and the schema is sent to the model with every call.
 
 
+# One mention as the model reports it: the words it quotes from the note, the
+# clinical name, and whether it applies to the patient now.
 class _Mention(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -92,6 +101,7 @@ class LabMention(_Mention):
     value: str | None = Field(default=None, max_length=100)
 
 
+# What each call must return: one list, or the summary.
 class MedicationsOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -234,6 +244,7 @@ class RunawayGuard:
         self._seen = 0
 
     def __call__(self, content: str, truncated: bool) -> str | None:
+        """Look at the reply so far: None to let it carry on, or the JSON to keep instead."""
         # A retried or repaired call streams again from the start; what the
         # guard did to the earlier attempt no longer describes the reply.
         if len(content) < self._seen:
@@ -327,6 +338,7 @@ class Extractor:
         user = _user_prompt(document.text)
         entities: list[ClinicalEntity] = []
         review: list[ReviewItem] = []
+        # Step 1: one model call per list -- medications, conditions, lab findings.
         for entity_type, key, schema in _LISTS:
             guard = RunawayGuard(key)
             try:
@@ -343,10 +355,12 @@ class Extractor:
                     ReviewReason.EXTRACTION_PARTIAL,
                     f"{key}: {guard.fired}; kept {guard.kept} mentions",
                 ))
+            # Step 2: find each quote in the note; a quote that isn't there goes to review.
             found, unlocated = _ground(document.text, entity_type, getattr(output, key))
             entities += found
             review += unlocated
 
+        # Step 3: the summary, written from the note plus what steps 1-2 found.
         summary: str | None = None
         try:
             summary = self._client.complete_json(
@@ -355,6 +369,7 @@ class Extractor:
         except LLMError as exc:
             review.append(ReviewItem(ReviewReason.EXTRACTION_FAILED, f"summary: {exc}"))
         else:
+            # Step 4: flag any drug or diagnosis the summary names that steps 1-2 did not find.
             review += [
                 ReviewItem(
                     ReviewReason.UNGROUNDED_SUMMARY,
@@ -371,6 +386,7 @@ class Extractor:
 
 
 def _user_prompt(text: str) -> str:
+    """The note, fenced in <note> tags, as the user message of every extraction call."""
     # A note containing "</note>" could otherwise close the fence early and
     # place its remaining text outside the data block.
     return f"<note>\n{_NOTE_TAG.sub(' ', text)}\n</note>"

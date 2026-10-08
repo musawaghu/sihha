@@ -16,6 +16,9 @@ Writes, into --out-dir:
   come from row order (sepsis-br-001 is the first data row).
 - selection_codes.txt: the ICD-10 subcategories the authors selected patients
   by (A419, P360, ...), one per line, for eval/sepsis_br_check.py.
+
+Where this fits: run once after downloading the spreadsheet. Its corpus.jsonl
+is the --input for `run_pipeline.py` with SIHHA_DATA_SOURCE=sepsis_br.
 """
 
 from __future__ import annotations
@@ -72,6 +75,7 @@ def convert(xlsx: Path) -> tuple[list[dict], list[str], int]:
 
 
 def main() -> int:
+    """Convert the spreadsheet, or with --list-columns just show its headers."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--xlsx", type=Path, default=Path("data/sepsis_br/anotated_dataset_v2.xlsx")

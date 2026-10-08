@@ -19,6 +19,9 @@ It does mean the synthetic corpus **cannot** smoke-test the readmission risk
 model: its features would be noise, and any AUC measured on it would be
 meaningless. The risk model trains and evaluates on UCI Diabetes 130-US
 Hospitals, which carries real outcome labels. Do not repurpose this corpus for that.
+
+Where this fits: `generator.py` samples from `MEDICATIONS`, `CONDITIONS` and
+the assertion templates below to write each synthetic note.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Medication:
+    """A drug the generator can prescribe, and the ways its dose may be written."""
+
     name: str
     rxnorm_code: str  # RxNorm ingredient RXCUI — checked by eval/verify_codes.py
     dosages: tuple[str, ...]
@@ -37,6 +42,8 @@ class Medication:
 
 @dataclass(frozen=True, slots=True)
 class Condition:
+    """A diagnosis the generator can write, with its code and other names for it."""
+
     name: str
     icd10_code: str  # ICD-10-CM — checked by eval/verify_codes.py
     # Alternate surface forms a clinician might write. Extraction must catch

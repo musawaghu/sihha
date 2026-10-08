@@ -3,6 +3,12 @@
 Every value is environment-driven: pydantic-settings reads `SIHHA_*`
 environment variables, then a local `.env` file. Nothing sensitive is ever
 defaulted in this file.
+
+Where this fits: every script that runs the pipeline, exports or publishes
+results starts with `get_settings()`. The three safety
+switches live here: `data_source` (which corpus is running, and so what is
+allowed), `surrogate_salt` (refuses real data on the public default), and
+`llm_endpoint`, which `llm/client.py` checks before any text is sent.
 """
 
 from __future__ import annotations
@@ -36,6 +42,8 @@ class DataSource(StrEnum):
 
 
 class Settings(BaseSettings):
+    """Every setting, read from `SIHHA_*` environment variables or `.env`."""
+
     model_config = SettingsConfigDict(
         env_prefix="SIHHA_",
         env_file=".env",
@@ -100,6 +108,7 @@ class Settings(BaseSettings):
     )
     @classmethod
     def _unit_interval(cls, v: float) -> float:
+        """Reject a gate outside 0-1 when settings load."""
         if not 0.0 <= v <= 1.0:
             raise ValueError(f"must be between 0 and 1, got {v}")
         return v
@@ -107,6 +116,7 @@ class Settings(BaseSettings):
     @field_validator("extraction_frequency_penalty")
     @classmethod
     def _penalty_range(cls, v: float) -> float:
+        """Reject a frequency penalty outside 0-2 when settings load."""
         # The OpenAI-compatible API accepts -2 to 2; a negative penalty would
         # encourage repetition, the opposite of why this exists.
         if not 0.0 <= v <= 2.0:
@@ -162,4 +172,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """The settings, read once per process and reused after that."""
     return Settings()
