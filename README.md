@@ -200,10 +200,10 @@ de-identification clears the ≥0.99 gate.
 | Metric | Gate | Harness | Status |
 |---|---|---|---|
 | De-ID recall (per PHI category) | ≥ 0.99 | `eval/deid_eval.py` | **PASS** — 1.000 span recall on synthetic, all 18 categories; over-redactions 1.5% of predictions |
-| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 200 synthetic notes: medications **0.948 PASS**, conditions **0.716 FAIL** — recall 0.563 against precision 0.985. 5 of 200 notes failed extraction |
+| Extraction F1 (meds, diagnoses, lab findings) | ≥ 0.85 | `eval/extraction_eval.py` | 200 synthetic notes: medications **0.964 PASS**, conditions **0.770 FAIL**: recall 0.636 against precision 0.976. 0 of 200 notes failed extraction (report: `docs/evals/2026-10-06-extraction-synthetic-200.txt`) |
 | Code validity (RxNorm, ICD-10) | — | `eval/verify_codes.py` | 30/30 synthetic gold codes verified |
 | Readmission AUC | ≥ 0.66 | `eval/model_eval.py` | **PASS** — 0.671 on held-out *patients* (UCI Diabetes 130). PR-AUC 0.232 against an 11.4% positive rate |
-| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS** — median 17.6 s/note end to end on an L4 (de-ID, extraction, coding), Q8; p95 22.4 s, over 200 notes |
+| End-to-end latency per document | < 30s | pipeline instrumentation | **PASS on synthetic, narrowly; FAIL on real notes.** Measured end to end on an L4 (de-ID, extraction, coding), Q8. Synthetic: median 27.2 s/note, p95 51.2 s, over 200 notes. That is up from 17.6 s since extraction became one call per list. Real notes: median 138 s, over 103 Brazilian sepsis summaries, which carry about three times as many findings |
 
 The readmission model cannot be developed against the synthetic corpus — it carries
 no outcome labels, and `src/sihha/synth/clinical.py` says so explicitly. It trains

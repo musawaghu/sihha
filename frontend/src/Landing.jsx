@@ -55,8 +55,8 @@ const TRUST = [
 
 const NUMBERS = [
   ["De-identification recall", "1.000", "200 synthetic notes, all 18 categories"],
-  ["Medication extraction, F1", "0.95", "200 synthetic notes"],
-  ["Condition extraction, F1", "0.72", "200 synthetic notes — below target"],
+  ["Medication extraction, F1", "0.96", "200 synthetic notes"],
+  ["Condition extraction, F1", "0.77", "200 synthetic notes — below target"],
   ["Readmission AUROC", "0.671", "19,821 held-out admissions"],
 ];
 
@@ -303,9 +303,9 @@ export default function Landing() {
           </li>
           <li>
             <strong>Condition extraction is not good enough yet.</strong> It finds
-            about seven diagnoses per note where there are ten. It is not
-            inventing things; it stops early, and past medical history is where it
-            stops.
+            about eight diagnoses per note where there are thirteen. It is not
+            inventing things: 98% of the diagnoses it reports are right. The gap
+            is the ones it misses.
           </li>
           <li>
             <strong>No identifiable patient data has touched this.</strong> The
