@@ -46,8 +46,8 @@ No gradients, no shadows except the cursor, radius ≤ 8 px.
 | 2 | 6–11 | 3.75–6.88 | **Reveal.** Sihha wordmark, the site's headline, the pipeline line in mono as texture. | "Clinical notes, turned into data you can compute on." (9 words, 2.8 s held) |
 | 3 | 11–19 | 6.88–11.88 | **See it run.** Note card + "What came out". Identifier underlines run down the header (a pentatonic run), the card pans to the history, six condition underlines land one per eighth note and each ICD-10 row appears with it. | "Structured, coded, and traceable to the words it came from." (9 words, 4.4 s held) |
 | 4 | 19–26 | 11.88–16.25 | **The cohort.** Rows arrive; a cursor selects Admission 01; the detail opens at 64.1 % with five contributors. | "A readmission risk score that shows its working." (8 words, 3.9 s held) |
-| 5 | 26–33 | 16.25–20.63 | **The honest beat.** The four evidence tiles arrive; then the music thins and every tile but 0.72 dims. | "The measurements — including the ones that fail." + the 0.72 tile, "below target" (3.8 s held) |
-| 6 | 33–38 | 20.63–23.75 | **Outro.** Wordmark, Register interest (cursor presses it), the URL, and the disclaimer. | "Register interest · sihha-sooty.vercel.app · Academic project · not for clinical use" (3.1 s held) |
+| 5 | 26–33 | 16.25–20.63 | **The honest beat.** The four evidence tiles arrive; then the music thins and every tile but 0.77 dims. | "The measurements — including the ones that fail." + the 0.77 tile, "below target" (3.8 s held) |
+| 6 | 33–38 | 20.63–23.75 | **Outro.** Wordmark, Register interest (cursor presses it), the URL, and the disclaimer. | "Register interest · sihha-sooty.vercel.app · Early access · not for clinical decisions" (3.1 s held) |
 
 Transitions: old content out over 0.25 s, then new content in over 0.35 s — a dip through
 the canvas, never a crossfade between two busy layouts.
@@ -59,7 +59,7 @@ from the reveal (Bm7 → Gmaj7 → D/F# → A7sus4 → Bm7 → Gmaj7); a low, so
 two product scenes. Effects are notes in the same key: the identifier run is a quiet
 ascending pentatonic run, each condition underline a pluck on the chord, the cursor clicks
 are muted wood. At the honest beat the arpeggio stops on Em7 and one low note sits under the
-0.72 tile; the outro resolves to Dmaj9 and rings out.
+0.77 tile; the outro resolves to Dmaj9 and rings out.
 
 ## Honesty constraints
 
