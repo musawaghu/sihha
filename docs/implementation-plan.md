@@ -22,8 +22,8 @@ a lawyer's review of those licences.
 
 ## Recall: three causes, two fixed
 
-MedGemma 1.5 4B Q8, temperature 0, on an L4. The first four rows are 20 synthetic notes; the
-last is the same pipeline across all 200. Rerunning gives identical scores, so every effect
+MedGemma 1.5 4B Q8, temperature 0, on an L4. The first four rows are 20 synthetic notes. The
+last two are across all 200: the same pipeline, then the loop fix (Next session, item 4). Rerunning gives identical scores, so every effect
 below is deterministic, not sampling noise.
 
 | | Medications | Conditions | Notes that failed |
@@ -32,7 +32,8 @@ below is deterministic, not sampling noise.
 | + 8192-token budget, sectioned prompt | 0.893 | 0.685 | 1 of 20 |
 | + de-ID drug guard | 0.961 | 0.702 | 0 of 20 |
 | + place rule, paragraph clamp, category fix | 0.929 | 0.699 | 1 of 20 |
-| Same pipeline, all 200 notes | **0.948** | **0.716** | 5 of 200 |
+| Same pipeline, all 200 notes | 0.948 | 0.716 | 5 of 200 |
+| One call per list, penalty and loop guard (2026-10-06), all 200 notes | **0.964** | **0.770** | 0 of 200 |
 
 **Read the 0.929 row as noise, not a regression.** The de-ID fixes changed the redacted
 text, so the model's input changed, and one note went long again and scored zero. A note
@@ -67,7 +68,9 @@ evidence that anything improved.
    way: past medical history is where it both misses items and mislabels them `present`
    instead of `historical`. Walking the model through the note section by section bought
    +0.08; the next lever is a second pass dedicated to conditions. The 200-note run shows the
-   same shape — recall 0.563 against precision 0.985, assertion 0.776.
+   same shape — recall 0.563 against precision 0.985, assertion 0.776. The loop fix, which gives
+   conditions their own call, raised recall to 0.636 against precision 0.976, with assertion
+   0.803. The shape holds: about 8 found per note against 13 gold mentions.
 
 The 200-note run also surfaced two small precision leaks the 20 hid: condition names listed
 as medications (`chronic obstructive pulmonary disease`, medication precision 0.978), and
@@ -228,7 +231,7 @@ The 200-note run, the snapshot-and-delete, and the Formspree check (a live submi
 arrived on 2026-09-23) are done.
 
 **1. Independent gold data: working towards PhysioNet, waiting on n2c2.** De-ID's 1.000 and
-conditions' 0.72 are both scored against a generator written alongside the pipeline; only
+conditions' 0.77 are both scored against a generator written alongside the pipeline; only
 human-annotated notes can check them. A request to the n2c2 portal on 2026-09-29 found it
 still closed, so n2c2 and i2b2 wait for it to reopen. Meanwhile PhysioNet credentialing —
 not yet started — unlocks stand-ins for the de-ID and condition benchmarks. Both routes are
@@ -239,7 +242,7 @@ under Access prerequisites.
 random Vercel subdomain is noticed by exactly the audience being courted. Free-tier
 Formspree caps at 50 submissions a month and fails silently past it.
 
-**3. Condition recall**, the one gate still failing at 0.72 against 0.85. Do not tune it
+**3. Condition recall**, the one gate still failing, at 0.77 against 0.85. Do not tune it
 further against synthetic data; the next honest signal is i2b2 2010.
 
 **4. The model loops on real text.** On real text, 44% of notes hit the 8,192-token output budget
