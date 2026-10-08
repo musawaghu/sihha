@@ -8,9 +8,9 @@
 
 ## 1. Executive Summary
 
-Sihha is a clinical NLP middleware platform that converts unstructured clinical text (discharge summaries, radiology reports) into structured, coded, HIPAA-compliant data — enabling hospitals and health systems to run risk prediction and analytics on data that currently sits unusable in free text.
+Sihha is a clinical NLP middleware platform that converts unstructured clinical text (discharge summaries, radiology reports) into structured, coded data, with HIPAA compliance as the target end state — enabling hospitals and health systems to run risk prediction and analytics on data that currently sits unusable in free text.
 
-**"HIPAA-compliant" above is the target end state, not a description of today.** The pipeline removes all 18 Safe Harbor identifiers now, which is a capability; compliance is a posture, and it needs a signed BAA and HIPAA-eligible hosting that arrive with the first pilot (§7). Until both exist, nothing outside this document — no landing page, no post, no deck — describes Sihha as HIPAA-compliant. The distinction is worth holding precisely because a hospital's privacy officer will hold it too.
+**HIPAA compliance is the target end state, not a description of today.** The pipeline removes all 18 Safe Harbor identifiers now, which is a capability; compliance is a posture, and it needs a signed BAA and HIPAA-eligible hosting that arrive with the first pilot (§7). Until both exist, nothing outside this document — no landing page, no post, no deck — describes Sihha as HIPAA-compliant. The distinction is worth holding precisely because a hospital's privacy officer will hold it too.
 
 **The goal:** turn a clinical document a machine cannot use into coded data it can, then predict something useful from it and show the reasoning.
 

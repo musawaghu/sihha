@@ -18,10 +18,12 @@ Per document:
 **Two models, never overlapping.** MedGemma reads text; the risk model reads coded
 features. That separation is what makes the prediction explainable.
 
-MedGemma is self-hosted on GCP Cloud Run GPU. Nothing is sent to a third-party inference
-API — the data-handling note below is the reason.
+MedGemma is self-hosted on an NVIDIA L4 GPU in our own GCP project. Today that is a
+Compute Engine VM; Cloud Run GPU is the intended home once quota is granted (see
+[Model runtime](#model-runtime)). Nothing is sent to a third-party inference API — the
+data-handling note below is the reason.
 
-**Status: academic project.** Built and evaluated on research-licensed datasets.
+**Status: early access, not for clinical decisions.** Built and evaluated on research-licensed datasets.
 Commercial use waits until a lawyer has reviewed their licences — see
 [Licensing](#licensing-and-commercial-use).
 
@@ -178,7 +180,8 @@ Only the n2c2 request has a queue (days to weeks), so send it first.
    was reported unavailable, with registration closed, from late July 2026.
 2. **Indiana University chest X-ray reports** — free from NLM Open-i, no account.
 3. **UCI Diabetes 130-US Hospitals** — free from the UCI Machine Learning Repository.
-4. **GCP** — Cloud Run GPU for inference. Not the serving tier, which is Railway +
+4. **GCP** — L4 GPU quota for inference. One GPU is granted and a Compute Engine VM uses
+   it; Cloud Run GPU quota is still pending. Not the serving tier, which is Railway +
    Vercel. A signed BAA is needed before any client PHI, whenever that arrives.
 
 MIMIC-IV (PhysioNet) is deferred for the academic phase.
