@@ -178,6 +178,28 @@ def preview(document: dict, characters: int) -> dict:
     }
 
 
+def build_bundle(
+    documents: list[dict], data: Path, *, corpus: str, model: str, seed: int, examples: int
+) -> dict:
+    """The dashboard's bundle: processed documents beside the scored risk cohort.
+
+    Shared with scripts/publish_results.py, which sends the same bundle to the
+    private dashboard; this script writes it locally for the public pages.
+    """
+    return {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        # The dashboard footer states what produced the page: this system is
+        # meant to be auditable, so a screenshot has to carry its own origin.
+        "provenance": {
+            "model": model,
+            "corpus": corpus,
+            "risk_corpus": "UCI Diabetes 130 (CC BY 4.0)",
+        },
+        "documents": documents,
+        "risk": risk_section(data, seed, examples),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("data/results/demo.jsonl"))
@@ -217,18 +239,10 @@ def main() -> int:
             )
             return 2
 
-    bundle = {
-        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        # The dashboard footer states what produced the page: this system is
-        # meant to be auditable, so a screenshot has to carry its own origin.
-        "provenance": {
-            "model": args.model,
-            "corpus": f"{len(documents)} synthetic notes",
-            "risk_corpus": "UCI Diabetes 130 (CC BY 4.0)",
-        },
-        "documents": documents,
-        "risk": risk_section(args.data, args.seed, args.examples),
-    }
+    bundle = build_bundle(
+        documents, args.data, corpus=f"{len(documents)} synthetic notes",
+        model=args.model, seed=args.seed, examples=args.examples,
+    )
     landing = {
         "generated_at": bundle["generated_at"],
         "provenance": bundle["provenance"],
