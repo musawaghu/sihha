@@ -1,0 +1,48 @@
+Loop fix, old code (390ce5e) against new (fix/extraction-loops), identical inputs and salt.
+IDs and counts only. Collected 2026-10-08 from ~/sihha/out on sihha-medgemma-vm.
+
+== old
+synthetic 20: failed 1, cut 0, median 14.6s
+  medication P 1.000 R 0.877 F1 0.935 concept-R 0.949
+  condition  P 0.987 R 0.557 F1 0.712 concept-R 0.785
+real 9: notes with a failed list 5, lists cut 0, located 15.7/note (distinct 15.6), unlocated 396, 20.6 min
+  sepsis-br-011: located 24 distinct 24 unlocated 204 failed - cut - 156s
+  sepsis-br-079: located 36 distinct 36 unlocated 0 failed - cut - 31s
+  sepsis-br-047: located 0 distinct 0 unlocated 0 failed document cut - 170s
+  sepsis-br-154: located 0 distinct 0 unlocated 0 failed document cut - 171s
+  sepsis-br-162: located 0 distinct 0 unlocated 0 failed document cut - 172s
+  sepsis-br-137: located 0 distinct 0 unlocated 0 failed document cut - 170s
+  sepsis-br-056: located 0 distinct 0 unlocated 0 failed document cut - 171s
+  sepsis-br-106: located 30 distinct 29 unlocated 192 failed - cut - 150s
+  sepsis-br-014: located 51 distinct 51 unlocated 0 failed - cut - 46s
+
+== new
+synthetic 20: failed 0, cut 3, median 23.4s
+  medication P 1.000 R 0.896 F1 0.945 concept-R 0.969
+  condition  P 0.988 R 0.606 F1 0.751 concept-R 0.808
+real 9: notes with a failed list 0, lists cut 10, located 66.7/note (distinct 61.3), unlocated 376, 21.7 min
+  sepsis-br-011: located 29 distinct 29 unlocated 190 failed - cut medications 228s
+  sepsis-br-079: located 74 distinct 73 unlocated 2 failed - cut medications 109s
+  sepsis-br-047: located 78 distinct 78 unlocated 3 failed - cut lab_findings 185s
+  sepsis-br-154: located 40 distinct 34 unlocated 13 failed - cut medications,conditions,lab_findings 177s
+  sepsis-br-162: located 74 distinct 38 unlocated 142 failed - cut medications,lab_findings 223s
+  sepsis-br-137: located 37 distinct 37 unlocated 4 failed - cut - 40s
+  sepsis-br-056: located 135 distinct 134 unlocated 16 failed - cut - 162s
+  sepsis-br-106: located 45 distinct 42 unlocated 3 failed - cut medications,lab_findings 79s
+  sepsis-br-014: located 88 distinct 87 unlocated 3 failed - cut - 101s
+
+== gate
+  PASS  real notes with a failed list 0 <= 1
+  PASS  synthetic medication f1 0.945 vs 0.935
+  PASS  synthetic medication concept_recall 0.969 vs 0.949
+  PASS  synthetic condition f1 0.751 vs 0.712
+  PASS  synthetic condition concept_recall 0.808 vs 0.785
+GATE PASSED
+
+== progress (UTC)
+21:40 compare: old code
+22:09 compare: new code
+22:40 gate passed: 200 synthetic
+00:22 200 real
+05:20 check
+05:20 done

@@ -20,12 +20,45 @@ mentions in the note's words with their assertion labels (FR-24).
 
 ### Measure (one unattended VM session)
 - [x] `eval/loop_experiment/compare.py` (gate tested on invented summaries) and `run_all.sh`: old code against new on the same 9 real notes (fixed salt) plus 20 synthetic
-- [ ] Gate: at most 1 of 9 real notes with a failed list, and synthetic F1 and concept recall within 0.03 of the old code
-- [ ] If it passes: 200 synthetic `extraction_eval`, 200 real `run_pipeline` + `sepsis_br_check`
-- [ ] Collect the results, then delete the VM
+- [x] Gate: at most 1 of 9 real notes with a failed list, and synthetic F1 and concept recall within 0.03 of the old code
+  (passed: 5 → 0 failed; F1 0.945 / 0.751 against 0.935 / 0.712)
+- [x] If it passes: 200 synthetic `extraction_eval`, 200 real `run_pipeline` + `sepsis_br_check` (real stopped at 103
+  of 200 by the 5-hour limit; checked locally on 2026-10-08)
+- [x] Collect the results, then delete the VM. L4s were out of stock, so the disk was read on a small e2 VM. Both VMs
+  and the disk are deleted; only the snapshot remains
 
 ### Record
-- [ ] Synthetic report in `docs/evals/`; implementation-plan Status, *Real text*, item 4; review section here
+- [x] Synthetic report in `docs/evals/`; implementation-plan Status, *Real text*, item 4; review section here
+
+### Review (2026-10-08)
+
+**The fix works.** Real notes whose extraction failed went from 46 to 1 of the same 103. Synthetic F1 rose for both
+lists: medications 0.948 → 0.964, conditions 0.716 → 0.770. Conditions are still below the 0.85 gate. What's left:
+
+**1. Real notes are slow: a mean of 171 s, against a synthetic median of 27 s.** A third of the time goes to 15 notes
+with a list that ran to the 8,192-token limit. Notes with no list cut short still take a median of 87 s, because real
+notes are longer and carry about three times as many mentions. Options:
+- (a) Run the three list calls concurrently (`OLLAMA_NUM_PARALLEL` 3). This cuts wall time per note. It needs a
+  measurement of the L4's memory and throughput, and of F1, since batching can shift the model's output slightly.
+- (b) Cap each list's `max_tokens`, e.g. 3,072. Truncation is now salvaged, so this bounds the tail, but it saves at
+  most about a quarter, and a cap can cut a legitimately long list.
+- (c) Accept it for now. 103 notes in 4.9 h is fine for evaluation runs.
+
+**Recommend (c) now, then (a) before any client volume.** (a) is the only one that helps the 87 s majority.
+
+**2. Surplus repeats fill the review queue.** These are 2,333 `unlocated_span` items on real text, quotes that occur
+in the note but were listed more times than they appear. Synthetic `unlocated_span` also rose, from 4 to 257, but
+that hasn't been split the same way. Options:
+- (a) Collapse them into one review item per list, with a count.
+- (b) Drop surplus repeats silently when the quote matches already-located text.
+- (c) Leave them as they are.
+
+**Recommend (a):** the signal is kept and the queue becomes readable. Quotes absent from the note (723, 7% of all
+quotes, down from 13%) stay as individual items.
+
+**3. Coding rates fell on real text** (conditions 69% → 57%, medications 70% → 55%) as the lists tripled, and the
+synthetic medication code accuracy went from 0.990 to 0.965. This is unverified without gold. Watch it on the next
+gold set; it isn't worth tuning on synthetic.
 
 ## 2026-10-05: first real-text run, on the Brazilian sepsis discharge summaries
 
