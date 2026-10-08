@@ -192,7 +192,7 @@ for i, name in enumerate(["D6", "A5", "G5", "E5", "D5"]):  # contributors, large
 for i, name in enumerate(["D5", "F#5", "A5", "B5"]):  # evidence tiles
     fx.add(at(27 + i / 2), pluck(note_hz(name), 0.7), gain=0.5)
 
-keys.add(at(30), piano(note_hz("E2"), 2.2, 0.9))  # one low note under the 0.72
+keys.add(at(30), piano(note_hz("E2"), 2.2, 0.9))  # one low note under the 0.77
 keys.add(at(30.5), piano(note_hz("B3"), 1.8, 0.35), pan=0.2)
 
 fx.add(at(35), click(0.06), gain=0.5)  # Register interest, pressed
