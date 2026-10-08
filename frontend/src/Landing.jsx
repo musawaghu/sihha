@@ -46,6 +46,13 @@ const STAGES = [
   },
 ];
 
+// Each one true of the code today, and checkable in it.
+const TRUST = [
+  "De-identifies all 18 HIPAA identifiers before the model reads a note",
+  "Self-hosted model · no third-party AI APIs",
+  "Every extraction traced to its source text",
+];
+
 const NUMBERS = [
   ["De-identification recall", "1.000", "200 synthetic notes, all 18 categories"],
   ["Medication extraction, F1", "0.95", "200 synthetic notes"],
@@ -81,13 +88,18 @@ export default function Landing() {
             Evidence
           </a>
         </div>
-        <a className="button-primary nav-cta" href="#register">
-          Register interest
-        </a>
+        <div className="nav-cta">
+          <a className="nav-item" href="#/login">
+            Log in
+          </a>
+          <a className="button-primary" href="#register">
+            Register interest
+          </a>
+        </div>
       </nav>
 
       <header className="hero">
-        <p className="caption">Academic project · not for clinical use</p>
+        <p className="caption">Early access · not for clinical decisions</p>
         <h1>Clinical notes, turned into data you can compute on.</h1>
         <p className="hero-lede">
           The most useful facts in a hospital — what a patient was taking, what
@@ -108,6 +120,18 @@ export default function Landing() {
           <a className="button-secondary" href="#demo">
             See it run first
           </a>
+        </div>
+        {/* Facts about the design, not a compliance claim: there is no BAA or
+            audit trail yet, and the caveats below say so. */}
+        <div className="trust" aria-label="Built for HIPAA">
+          <span className="caption">Built for HIPAA</span>
+          <ul>
+            {TRUST.map((fact) => (
+              <li key={fact} className="badge neutral">
+                {fact}
+              </li>
+            ))}
+          </ul>
         </div>
       </header>
 
@@ -284,8 +308,10 @@ export default function Landing() {
             stops.
           </li>
           <li>
-            <strong>No real patient data has touched this</strong>, and nothing
-            here claims HIPAA compliance. Those come with a design partner and a
+            <strong>No identifiable patient data has touched this.</strong> The
+            only real notes it has read are 200 openly licensed, already-anonymised
+            discharge summaries, processed on hardware under my control. Nothing
+            here claims HIPAA compliance; that comes with a design partner and a
             signed agreement, not before.
           </li>
         </ul>
@@ -307,10 +333,10 @@ export default function Landing() {
       <footer>
         <div className="footer-inner">
           <p>
-            Sihha is an academic project, built and evaluated on research-licensed
-            and synthetic data. The model runs on hardware under my control,
-            because the agreements governing clinical text do not permit sending
-            it to someone else's API.
+            Sihha is in early access, built and evaluated on synthetic and openly
+            licensed data. The model runs on hardware under my control, because
+            the agreements governing clinical text do not permit sending it to
+            someone else's API.
           </p>
           {preview?.provenance && (
             <div className="provenance-list">
