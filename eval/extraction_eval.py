@@ -236,7 +236,9 @@ def main() -> int:
     index = CodeIndex(args.index)
     client = MedGemmaClient(settings)
     deidentifier = None if args.no_deid else Deidentifier(drug_names=index.drug_names)
-    extractor = Extractor(client, lexicon=index.lexicon)
+    extractor = Extractor(
+        client, lexicon=index.lexicon, frequency_penalty=settings.extraction_frequency_penalty
+    )
     assigner = CodeAssigner(index, client)
 
     scores = {t: TypeScore() for t in GATED}

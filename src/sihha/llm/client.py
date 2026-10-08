@@ -20,8 +20,10 @@ into a later prompt.
 
 from __future__ import annotations
 
+import json
 import re
 import time
+from collections.abc import Callable
 from typing import Protocol, TypeVar
 from urllib.parse import urlparse
 
@@ -64,10 +66,28 @@ class EndpointNotAllowedError(ValueError):
     """The configured endpoint may not receive this data source's text."""
 
 
+# Called as the reply streams in, with the text so far and whether the token
+# limit has just cut it off. Returns None to let the reply carry on (or, when
+# truncated, to give up), or a complete JSON document to use instead.
+Guard = Callable[[str, bool], str | None]
+
+# How many streamed chunks between guard checks. Ollama streams about one token
+# per chunk, so a loop is caught within a few mentions of starting.
+_GUARD_EVERY = 16
+
+
 class JSONCompleter(Protocol):
     """What pipeline stages need from a model. Tests substitute a fake."""
 
-    def complete_json(self, system: str, user: str, schema: type[T]) -> T: ...
+    def complete_json(
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        frequency_penalty: float | None = None,
+        guard: Guard | None = None,
+    ) -> T: ...
 
 
 def check_endpoint(settings: Settings) -> str:
@@ -129,18 +149,29 @@ class MedGemmaClient:
     def close(self) -> None:
         self._http.close()
 
-    def complete_json(self, system: str, user: str, schema: type[T]) -> T:
+    def complete_json(
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        frequency_penalty: float | None = None,
+        guard: Guard | None = None,
+    ) -> T:
         """Ask the model for an object matching `schema`.
 
         One repair attempt on unparseable output, then `LLMError`. Retrying
         harder than that just delays the review queue.
+
+        With a `guard` the reply is streamed, and the guard may cut it short:
+        see `Guard`. `frequency_penalty` is sent only when given.
         """
-        content = self._chat(system, user, schema)
+        content = self._chat(system, user, schema, frequency_penalty, guard)
         try:
             return _parse(content, schema)
         except ValidationError:
             pass
-        content = self._chat(system + _JSON_REMINDER, user, schema)
+        content = self._chat(system + _JSON_REMINDER, user, schema, frequency_penalty, guard)
         try:
             return _parse(content, schema)
         except ValidationError as exc:
@@ -149,8 +180,15 @@ class MedGemmaClient:
                 f"({exc.error_count()} errors)"
             ) from None
 
-    def _chat(self, system: str, user: str, schema: type[BaseModel]) -> str:
-        body = {
+    def _chat(
+        self,
+        system: str,
+        user: str,
+        schema: type[BaseModel],
+        frequency_penalty: float | None = None,
+        guard: Guard | None = None,
+    ) -> str:
+        body: dict = {
             "model": self._settings.llm_model,
             "messages": [
                 {"role": "system", "content": system},
@@ -166,27 +204,74 @@ class MedGemmaClient:
             },
         }
 
+        if frequency_penalty is not None:
+            body["frequency_penalty"] = frequency_penalty
+
         failure = ""
         for attempt in range(_MAX_ATTEMPTS):
             if attempt:
                 time.sleep(self._backoff * 2 ** (attempt - 1))
             try:
-                response = self._http.post("chat/completions", json=body)
-            except httpx.TransportError as exc:
-                failure = type(exc).__name__
-                continue
-            if response.status_code in _RETRYABLE_STATUS:
-                failure = f"HTTP {response.status_code}"
-                continue
-            if response.is_error:
-                # 4xx is a request or config problem; retrying cannot fix it.
-                # The response body is not included: it can echo the prompt.
-                raise LLMError(
-                    f"inference server rejected the request: HTTP {response.status_code}"
-                )
-            return _content(response)
+                return self._post(body) if guard is None else self._stream(body, guard)
+            except _RetryableError as exc:
+                failure = str(exc)
 
         raise LLMError(f"inference server unavailable after {_MAX_ATTEMPTS} attempts ({failure})")
+
+    def _post(self, body: dict) -> str:
+        try:
+            response = self._http.post("chat/completions", json=body)
+        except httpx.TransportError as exc:
+            raise _RetryableError(type(exc).__name__) from None
+        _check_status(response)
+        return _content(response)
+
+    def _stream(self, body: dict, guard: Guard) -> str:
+        """Stream the reply, letting `guard` stop it early or rescue a truncated one.
+
+        Leaving the stream early closes the connection, which also stops the
+        server generating: a looping model is not left running to the budget.
+        """
+        content, finish, chunks = "", None, 0
+        try:
+            request = {**body, "stream": True}
+            with self._http.stream("POST", "chat/completions", json=request) as response:
+                _check_status(response)
+                for line in response.iter_lines():
+                    if not line.startswith("data: ") or line == "data: [DONE]":
+                        continue
+                    try:
+                        choice = json.loads(line[6:])["choices"][0]
+                        content += (choice.get("delta") or {}).get("content") or ""
+                    except (ValueError, KeyError, IndexError, TypeError):
+                        raise LLMError("inference server returned a malformed response") from None
+                    finish = choice.get("finish_reason") or finish
+                    chunks += 1
+                    if chunks % _GUARD_EVERY == 0 and (cut := guard(content, False)) is not None:
+                        return cut
+        except httpx.TransportError as exc:
+            raise _RetryableError(type(exc).__name__) from None
+        if finish == "length":
+            cut = guard(content, True)
+            if cut is None:
+                raise LLMError("output hit llm_max_tokens before finishing; raise the budget")
+            return cut
+        if not content:
+            raise LLMError("inference server returned no text")
+        return content
+
+
+class _RetryableError(Exception):
+    """A transient failure (a 5xx while loading, a dropped connection): try again."""
+
+
+def _check_status(response: httpx.Response) -> None:
+    if response.status_code in _RETRYABLE_STATUS:
+        raise _RetryableError(f"HTTP {response.status_code}")
+    if response.is_error:
+        # 4xx is a request or config problem; retrying cannot fix it.
+        # The response body is not included: it can echo the prompt.
+        raise LLMError(f"inference server rejected the request: HTTP {response.status_code}")
 
 
 def _content(response: httpx.Response) -> str:

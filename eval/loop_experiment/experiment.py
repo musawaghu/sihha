@@ -16,6 +16,10 @@ Synthetic notes are scored against gold, mention by mention as
 eval/extraction_eval.py does, plus a distinct-concept recall, because the
 "prompt" variant drops repeats on purpose. Real notes have no gold: failures,
 loop statistics, located entities and quotes not found in the note.
+
+Written against the single-call extractor (main at 390ce5e): it imports
+`ExtractionOutput`, which the per-list extractor replaced. Kept for the record of
+the numbers it produced; run it from a checkout of that commit.
 """
 
 import json
