@@ -126,7 +126,7 @@ class PHISpan:
 
 @dataclass(frozen=True, slots=True)
 class ClinicalEntity:
-    """A medication or condition mention extracted from clinical text."""
+    """A medication, condition or lab finding mention extracted from clinical text."""
 
     span: Span
     entity_type: EntityType

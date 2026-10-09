@@ -28,9 +28,10 @@ Plan approved in plan mode. Musa wants to follow his own codebase. Decided with 
   function the doc names exists.
 - **One visible change:** scripts print their module docstring as `--help`, so `--help` now includes the "Where
   this fits" paragraph.
-- **Spotted, not changed (existing text):**
-  - `src/sihha/__init__.py` still calls the output "OMOP-formatted", though OMOP was dropped;
-  - `ClinicalEntity`'s docstring says "a medication or condition", though lab findings are entities too.
+- **Two stale docstrings, fixed at Musa's request:**
+  - `src/sihha/__init__.py` said "OMOP-formatted" and implied the risk model runs on the pipeline's output. It now
+    names RxNorm and ICD-10-CM, and says the two aren't linked yet.
+  - `ClinicalEntity` now includes lab findings.
 
 Plan approved in plan mode. Combine the two fixes that each helped one side in the three-fix experiment:
 - `frequency_penalty` 0.3 on the extraction calls;
