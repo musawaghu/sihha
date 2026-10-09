@@ -15,6 +15,8 @@ Per document:
 | 5 | Predict 30-day readmission risk from coded features | scikit-learn |
 | 6 | Explain the score | SHAP + React dashboard |
 
+[docs/architecture.md](docs/architecture.md) follows a note through the code file by file, with flowcharts.
+
 **Two models, never overlapping.** MedGemma reads text; the risk model reads coded
 features. That separation is what makes the prediction explainable.
 

@@ -10,6 +10,11 @@ model before PHI is gone (FR-3).
 The surrogate map is handed back to the caller rather than kept, because it
 is the one object that reverses de-identification: it must be encrypted under
 the client's key or discarded, never stored alongside the results (FR-4).
+
+Where this fits: `scripts/run_pipeline.py` builds one `Pipeline` and calls
+`run()` once per ingested document. The three stages live in
+`stages/deid.py`, `stages/extract.py` and `coding/assign.py`; the eval
+harnesses wire the same stages by hand so they can score each one.
 """
 
 from __future__ import annotations
@@ -28,6 +33,8 @@ from sihha.pipeline.stages.extract import Extractor
 
 
 class Pipeline:
+    """The three processing stages, run in a fixed order on one document at a time."""
+
     def __init__(
         self, deidentifier: Deidentifier, extractor: Extractor, assigner: CodeAssigner
     ) -> None:
@@ -51,6 +58,7 @@ class Pipeline:
         before anything connects to the model.
         """
         salt = settings.surrogate_salt if salt is None else salt
+        # One code index and one model connection, shared by every stage that needs them.
         index = CodeIndex(index_path)
         model = client if client is not None else MedGemmaClient(settings)
         return cls(
@@ -65,8 +73,13 @@ class Pipeline:
     def run(self, document: Document) -> tuple[Document, dict[str, str]]:
         """Process one document. Returns the result and the surrogate map."""
         started = time.perf_counter()
+        # Step 1: replace every identifier with a realistic stand-in. From here
+        # on, only `redacted` exists; the original text is never passed further.
         redacted, surrogate_map = self._deidentifier.deidentify(document)
+        # Step 2: the model lists medications, conditions and lab findings, each
+        # tied to the exact words in the note, and writes a summary.
         extracted = self._extractor.extract(redacted)
+        # Step 3: attach an RxNorm or ICD-10-CM code to each medication and condition.
         coded = self._assigner.assign(extracted)
         # Wall time per document, for the latency NFR. Measured, not estimated.
         # A new dict: stage copies share the caller's, which must not change.

@@ -16,6 +16,11 @@ request rather than being left to deployment discipline.
 may contain injected instructions. It is parsed into a fixed Pydantic schema
 and nothing else: never executed, never used to build a query, never echoed
 into a later prompt.
+
+Where this fits: `pipeline/run.py` creates one `MedGemmaClient`, and both
+`stages/extract.py` and `coding/assign.py` call its `complete_json()`. Today
+the model is Ollama on an L4 VM, reached through an SSH tunnel at localhost;
+`deploy/medgemma/` is the Cloud Run version for when GPU quota is granted.
 """
 
 from __future__ import annotations
@@ -87,7 +92,9 @@ class JSONCompleter(Protocol):
         *,
         frequency_penalty: float | None = None,
         guard: Guard | None = None,
-    ) -> T: ...
+    ) -> T:
+        """Send one prompt and return the reply parsed into `schema`."""
+        ...
 
 
 def check_endpoint(settings: Settings) -> str:
@@ -133,6 +140,7 @@ class MedGemmaClient:
         transport: httpx.BaseTransport | None = None,
         retry_backoff_seconds: float = 2.0,
     ) -> None:
+        """Refuse a disallowed endpoint, then open one HTTP connection to the model server."""
         endpoint = check_endpoint(settings)
         headers = {}
         if settings.llm_api_key is not None:
@@ -147,6 +155,7 @@ class MedGemmaClient:
         )
 
     def close(self) -> None:
+        """Close the HTTP connection."""
         self._http.close()
 
     def complete_json(
@@ -166,11 +175,13 @@ class MedGemmaClient:
         With a `guard` the reply is streamed, and the guard may cut it short:
         see `Guard`. `frequency_penalty` is sent only when given.
         """
+        # Step 1: ask once, and return the reply if it fits the schema.
         content = self._chat(system, user, schema, frequency_penalty, guard)
         try:
             return _parse(content, schema)
         except ValidationError:
             pass
+        # Step 2: one repair attempt with a reminder added; if that fails too, give up.
         content = self._chat(system + _JSON_REMINDER, user, schema, frequency_penalty, guard)
         try:
             return _parse(content, schema)
@@ -188,6 +199,8 @@ class MedGemmaClient:
         frequency_penalty: float | None = None,
         guard: Guard | None = None,
     ) -> str:
+        """Send one chat request and return the raw reply text, retrying transient failures."""
+        # Step 1: the request body, in the OpenAI chat-completions format.
         body: dict = {
             "model": self._settings.llm_model,
             "messages": [
@@ -207,6 +220,8 @@ class MedGemmaClient:
         if frequency_penalty is not None:
             body["frequency_penalty"] = frequency_penalty
 
+        # Step 2: send it, waiting 2 s then 4 s between attempts when the server
+        # is busy or still loading. With a guard the reply is streamed.
         failure = ""
         for attempt in range(_MAX_ATTEMPTS):
             if attempt:
@@ -219,6 +234,7 @@ class MedGemmaClient:
         raise LLMError(f"inference server unavailable after {_MAX_ATTEMPTS} attempts ({failure})")
 
     def _post(self, body: dict) -> str:
+        """Send the request without streaming and return the whole reply."""
         try:
             response = self._http.post("chat/completions", json=body)
         except httpx.TransportError as exc:
@@ -237,6 +253,8 @@ class MedGemmaClient:
             request = {**body, "stream": True}
             with self._http.stream("POST", "chat/completions", json=request) as response:
                 _check_status(response)
+                # The server sends one "data: {...}" line per few characters of the
+                # reply; append each to `content`, and every 16 let the guard look.
                 for line in response.iter_lines():
                     if not line.startswith("data: ") or line == "data: [DONE]":
                         continue
@@ -251,6 +269,8 @@ class MedGemmaClient:
                         return cut
         except httpx.TransportError as exc:
             raise _RetryableError(type(exc).__name__) from None
+        # The reply ran out of tokens: the guard keeps the mentions that were
+        # finished, or the call fails.
         if finish == "length":
             cut = guard(content, True)
             if cut is None:
@@ -266,6 +286,7 @@ class _RetryableError(Exception):
 
 
 def _check_status(response: httpx.Response) -> None:
+    """Raise for an HTTP error: retryable for busy or loading, final for anything else."""
     if response.status_code in _RETRYABLE_STATUS:
         raise _RetryableError(f"HTTP {response.status_code}")
     if response.is_error:
@@ -275,6 +296,7 @@ def _check_status(response: httpx.Response) -> None:
 
 
 def _content(response: httpx.Response) -> str:
+    """The reply text from a non-streamed response, or `LLMError` if there is none."""
     try:
         choice = response.json()["choices"][0]
         content = choice["message"]["content"]
@@ -289,5 +311,6 @@ def _content(response: httpx.Response) -> str:
 
 
 def _parse(content: str, schema: type[T]) -> T:
+    """Validate the reply against `schema`, unwrapping a ```json fence if there is one."""
     fenced = _FENCE.match(content)
     return schema.model_validate_json(fenced.group(1) if fenced else content)

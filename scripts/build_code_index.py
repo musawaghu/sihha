@@ -15,6 +15,10 @@ Sources, both free:
   `rrf/RXNCONSO.RRF` inside.
 
 Output lands under data/, which is gitignored.
+
+Where this fits: a one-time setup step. The index it writes is opened by
+`pipeline/run.py` (through `sihha/coding/lookup.py`) on every run, and by the
+eval harnesses.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from sihha.coding.lookup import (  # noqa: E402
 
 
 def main() -> int:
+    """Read both public code files and write the SQLite index."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--icd10cm", type=Path, default=Path("data/vocab/icd10cm_order_2026.txt"))
     parser.add_argument("--rxnorm", type=Path, default=Path("data/vocab/RXNCONSO.RRF"))
@@ -46,6 +51,7 @@ def main() -> int:
             print(f"source file not found: {source} (see this script's docstring)", file=sys.stderr)
             return 2
 
+    # Parse each source file into CodeEntry records, then write them all to one index.
     icd = list(load_icd10cm_order_file(args.icd10cm))
     rx = list(load_rxnorm_ingredients(args.rxnorm))
     args.out.parent.mkdir(parents=True, exist_ok=True)

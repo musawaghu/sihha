@@ -14,6 +14,11 @@ recall.
 Nothing here derives from MIMIC or any real record. Content comes from the
 fixed lists in `surrogates.py` and `clinical.py`, which keeps generation
 compliant with the PhysioNet DUA (see `Settings.allows_external_inference`).
+
+Where this fits: `scripts/synth/generate_discharge_summaries.py` calls
+`generate_corpus()` and writes `data/synthetic/corpus.jsonl`. The gold spans
+recorded here are what `eval/deid_eval.py` and `eval/extraction_eval.py`
+score the pipeline against.
 """
 
 from __future__ import annotations
@@ -67,6 +72,7 @@ class AnnotatedTextBuilder:
         return self
 
     def add_phi(self, text: str, category: PHICategory) -> AnnotatedTextBuilder:
+        """Append an identifier and record its gold PHI span."""
         start = self._length
         self._parts.append(text)
         self._length += len(text)
@@ -87,6 +93,7 @@ class AnnotatedTextBuilder:
         concept_code: str | None = None,
         vocabulary_id: str | None = None,
     ) -> AnnotatedTextBuilder:
+        """Append a medication or condition mention and record its gold entity."""
         start = self._length
         self._parts.append(text)
         self._length += len(text)
@@ -146,6 +153,7 @@ class AnnotatedTextBuilder:
         return self
 
     def build(self) -> tuple[str, list[PHISpan], list[ClinicalEntity]]:
+        """The finished text, with every gold PHI span and entity recorded along the way."""
         return "".join(self._parts), list(self._phi), list(self._entities)
 
 
@@ -157,6 +165,7 @@ class DischargeSummaryGenerator:
         self._surrogates = SurrogateGenerator(seed=seed)
 
     def generate(self, document_id: str) -> AnnotatedDocument:
+        """One discharge summary, written section by section, with its gold annotations."""
         b = AnnotatedTextBuilder()
         s = self._surrogates
 
@@ -166,6 +175,7 @@ class DischargeSummaryGenerator:
         discharge_date = admit_date + timedelta(days=los_days)
         age_str, age_years = s.age()
 
+        # Each section appends its text to `b`, recording spans as it goes.
         self._header(b, patient, admit_str, admit_date, discharge_date, age_str)
         self._admitting_diagnosis(b)
         self._history_present_illness(b, age_str)
@@ -195,6 +205,7 @@ class DischargeSummaryGenerator:
         discharge_date: date,
         age_str: str,
     ) -> None:
+        """Hospital, patient demographics and identifiers, dates and the attending."""
         s = self._surrogates
         b.add_phi(s.hospital_name(), PHICategory.GEOGRAPHIC)
         b.add("\nDISCHARGE SUMMARY\n")
@@ -233,6 +244,7 @@ class DischargeSummaryGenerator:
         b.add("Provider License: ").add_phi(s.license_number(), PHICategory.LICENSE).add("\n\n")
 
     def _admitting_diagnosis(self, b: AnnotatedTextBuilder) -> None:
+        """One present condition."""
         cond = self._rng.choice(CONDITIONS)
         b.add("ADMITTING DIAGNOSIS\n")
         b.add_entity(
@@ -245,6 +257,7 @@ class DischargeSummaryGenerator:
         b.add("\n\n")
 
     def _history_present_illness(self, b: AnnotatedTextBuilder, age_str: str) -> None:
+        """The presenting story: a city, one present condition, and three that are not."""
         s = self._surrogates
         b.add("HISTORY OF PRESENT ILLNESS\n")
         b.add(f"The patient is a {age_str} ")
@@ -298,6 +311,7 @@ class DischargeSummaryGenerator:
         b.add("\n\n")
 
     def _past_medical_history(self, b: AnnotatedTextBuilder) -> None:
+        """Two to four historical conditions, one per line."""
         b.add("PAST MEDICAL HISTORY\n")
         for cond in self._rng.sample(CONDITIONS, k=self._rng.randint(2, 4)):
             b.add("- ")
@@ -312,6 +326,7 @@ class DischargeSummaryGenerator:
         b.add("\n")
 
     def _hospital_course(self, b: AnnotatedTextBuilder, los_days: int) -> None:
+        """A medication started, a device ID, a reviewing doctor, and a ruled-out condition."""
         s = self._surrogates
         b.add("HOSPITAL COURSE\n")
         b.add(f"The patient was admitted for {los_days} days. ")
@@ -350,6 +365,7 @@ class DischargeSummaryGenerator:
         b.add(" during the admission.\n\n")
 
     def _discharge_diagnoses(self, b: AnnotatedTextBuilder) -> None:
+        """Two to four present conditions, numbered."""
         b.add("DISCHARGE DIAGNOSES\n")
         for i, cond in enumerate(self._rng.sample(CONDITIONS, k=self._rng.randint(2, 4)), start=1):
             b.add(f"{i}. ")
@@ -364,6 +380,7 @@ class DischargeSummaryGenerator:
         b.add("\n")
 
     def _discharge_medications(self, b: AnnotatedTextBuilder) -> None:
+        """Three to six medications, each with dose, route and frequency."""
         b.add("DISCHARGE MEDICATIONS\n")
         for i, med in enumerate(self._rng.sample(MEDICATIONS, k=self._rng.randint(3, 6)), start=1):
             dosage = self._rng.choice(med.dosages)
@@ -383,6 +400,7 @@ class DischargeSummaryGenerator:
         b.add("\n")
 
     def _followup(self, b: AnnotatedTextBuilder, discharge_date: date) -> None:
+        """Follow-up appointment, clinic contacts, and one hypothetical condition."""
         s = self._surrogates
         b.add("FOLLOW-UP\n")
         followup_date = discharge_date + timedelta(days=self._rng.randint(7, 21))
@@ -405,6 +423,7 @@ class DischargeSummaryGenerator:
         b.add(".\n\n")
 
     def _footer(self, b: AnnotatedTextBuilder) -> None:
+        """The rarer identifiers: IP address, biometric, photo, vehicle and study ID."""
         s = self._surrogates
         b.add("-" * 60 + "\n")
         b.add("Transcribed from workstation ").add_phi(s.ip_address(), PHICategory.IP_ADDRESS)

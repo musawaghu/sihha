@@ -22,6 +22,11 @@ Lexical search with Porter stemming, no embeddings. Abbreviations ("CHF")
 will not match; the extraction stage normalises them first. Escalate to
 synonym tables or embeddings only if `recall@5` in the extraction eval shows
 the retriever is the bottleneck.
+
+Where this fits: `scripts/build_code_index.py` builds the index file
+(`data/vocab/codes.sqlite`) once from the public CMS and RxNorm downloads.
+At run time `pipeline/run.py` opens it, `assign.py` calls `search()`,
+`deid.py` gets `drug_names`, and `extract.py` gets `lexicon`.
 """
 
 from __future__ import annotations
@@ -76,6 +81,8 @@ class CodeEntry:
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
+    """One code returned by `CodeIndex.search`, to be offered to the model."""
+
     code: str
     title: str
     # The description that matched, which may belong to a child code. Shown to
@@ -88,6 +95,7 @@ class CodeIndex:
     """Read-only lookup over a built index file."""
 
     def __init__(self, path: Path) -> None:
+        """Open the index file read-only, or say how to build it if it's missing."""
         if not path.exists():
             raise FileNotFoundError(
                 f"code index not found at {path}; build it with scripts/build_code_index.py"
@@ -99,6 +107,8 @@ class CodeIndex:
         """Write a fresh index to `path` and open it."""
         path.unlink(missing_ok=True)
         db = sqlite3.connect(path)
+        # Two tables: `codes` holds one row per code and its title; `terms` is a
+        # full-text index with one row per searchable description.
         with db:
             db.execute(
                 "CREATE TABLE codes (vocabulary TEXT, code TEXT, title TEXT,"
@@ -128,6 +138,8 @@ class CodeIndex:
         syntax: it is reduced to bare words, each quoted as a literal term.
         Operators like NEAR, AND or column filters cannot be expressed.
         """
+        # Step 1: turn the query into an OR of quoted words, and fetch up to 200
+        # matching descriptions in full-text (BM25) order.
         words = _WORD.findall(query.lower())
         if not words:
             return []
@@ -141,6 +153,7 @@ class CodeIndex:
             (match, vocabulary, _RAW_MATCHES),
         )
 
+        # Step 2: re-rank by coverage and keep the best `limit` distinct codes.
         # BM25 alone favours short, specific descriptions: "sepsis" ranks
         # "Salmonella sepsis" above "Sepsis, unspecified organism", which is
         # the right code when the note says only "sepsis". So each code is
@@ -159,6 +172,7 @@ class CodeIndex:
         return [candidate for _, _, candidate in ranked[:limit]]
 
     def title(self, vocabulary: str, code: str) -> str | None:
+        """The official title of `code`, or None if the index doesn't have it."""
         row = self._db.execute(
             "SELECT title FROM codes WHERE vocabulary = ? AND code = ?", (vocabulary, code)
         ).fetchone()

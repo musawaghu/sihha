@@ -9,6 +9,11 @@ matters:
 2. De-identification correctness is measured per-span (FR-3, gate >=0.99
    recall). Substring matching would silently conflate a patient name with the
    same string appearing as a physician name elsewhere in the note.
+
+Where this fits: every stage takes and returns a `Document`. Ingestion
+creates it, de-identification fills `phi_spans`, extraction adds `entities`,
+`summary` and `review_items`, and code assignment fills each entity's
+`concept_code`. `scripts/run_pipeline.py` then writes it out as one JSON line.
 """
 
 from __future__ import annotations
@@ -66,6 +71,8 @@ class AssertionStatus(StrEnum):
 
 
 class EntityType(StrEnum):
+    """The kinds of clinical mention extraction produces."""
+
     MEDICATION = "medication"
     CONDITION = "condition"
     # A lab result or imaging finding stated in prose -- "creatinine 2.1",
@@ -82,6 +89,7 @@ class Span:
     text: str
 
     def __post_init__(self) -> None:
+        """Refuse a span whose text does not match its character range."""
         if self.start < 0:
             raise ValueError(f"span start must be non-negative, got {self.start}")
         if self.end <= self.start:
@@ -93,6 +101,7 @@ class Span:
             )
 
     def overlaps(self, other: Span) -> bool:
+        """Whether the two ranges share at least one character."""
         return self.start < other.end and other.start < self.end
 
 
@@ -117,7 +126,7 @@ class PHISpan:
 
 @dataclass(frozen=True, slots=True)
 class ClinicalEntity:
-    """A medication or condition mention extracted from clinical text."""
+    """A medication, condition or lab finding mention extracted from clinical text."""
 
     span: Span
     entity_type: EntityType
@@ -175,6 +184,8 @@ class ReviewReason(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ReviewItem:
+    """One thing a person should check, with the reason and a short detail."""
+
     reason: ReviewReason
     detail: str
 

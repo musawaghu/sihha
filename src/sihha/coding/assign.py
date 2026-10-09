@@ -18,6 +18,10 @@ name only drives the search, which reduces it to bare words first.
 
 One call per document, not per entity: a discharge summary has dozens of
 entities, and per-entity calls would multiply latency by that count.
+
+Where this fits: step 3 of `pipeline/run.py`, after extraction. Candidates
+come from `coding/lookup.py`; the model call goes through `llm/client.py`.
+The coded `Document` is the pipeline's final output.
 """
 
 from __future__ import annotations
@@ -34,6 +38,9 @@ _VOCABULARY = {EntityType.MEDICATION: RXNORM, EntityType.CONDITION: ICD10CM}
 _CANDIDATES = 5
 
 
+# The model's reply: for each numbered item, the code it picked, or null.
+# `#` comments, not docstrings: Pydantic would copy a docstring into the
+# schema that is sent to the model.
 class _Selection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -62,6 +69,8 @@ one entry per item.
 
 
 class CodeAssigner:
+    """Gives each medication an RxNorm code and each condition an ICD-10-CM code."""
+
     def __init__(self, index: CodeIndex, client: JSONCompleter) -> None:
         self._index = index
         self._client = client
@@ -74,6 +83,7 @@ class CodeAssigner:
         item_of: dict[int, int] = {}  # entity position -> item number
         seen: dict[tuple[str, str, str], int] = {}
 
+        # Step 1: look up the 5 closest codes for each distinct mention.
         for position, entity in enumerate(document.entities):
             vocabulary = _VOCABULARY.get(entity.entity_type)
             if vocabulary is None:
@@ -87,8 +97,10 @@ class CodeAssigner:
                 items.append((vocabulary, mention, candidates))
             item_of[position] = seen[key]
 
+        # Step 2: pick one code per mention (one model call for the whole document).
         chosen, failure = self._select(items)
 
+        # Step 3: copy each chosen code onto its entities; the rest go to review as uncoded.
         entities: list[ClinicalEntity] = []
         review: list[ReviewItem] = []
         for position, entity in enumerate(document.entities):
@@ -134,6 +146,7 @@ class CodeAssigner:
 
         if not ask:
             return chosen, None
+        # Ask the model about the rest, then keep only codes that were offered for that item.
         try:
             output = self._client.complete_json(
                 SYSTEM_PROMPT, _user_prompt(items, ask), SelectionOutput
@@ -151,6 +164,7 @@ class CodeAssigner:
 
 
 def _user_prompt(items: list[tuple[str, str, list[Candidate]]], ask: list[int]) -> str:
+    """The numbered list of mentions, each with its candidate codes, for the selection call."""
     lines: list[str] = []
     for number in ask:
         _, mention, candidates = items[number]

@@ -23,6 +23,10 @@ toward over-redaction in v1, and the gate is recall.
 
 The honest limit remains that n2c2 is the benchmark that matters. Synthetic
 recall is a development signal, not evidence of production readiness.
+
+Where this fits: `deid.py` registers everything `custom_recognizers()`
+returns with Presidio's analyzer when a `Deidentifier` is created. Each
+recognizer below is a regex pattern plus the label words that boost it.
 """
 
 from __future__ import annotations
