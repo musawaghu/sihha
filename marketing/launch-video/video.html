@@ -17,6 +17,9 @@
   /* The site's nav, full width, as the frame for the product scenes. */
   #nav { left: 0; top: 0; width: 1920px; }
   #nav .nav { position: static; }
+  /* The active tab follows the scene; a CSS transition would run on wall-clock
+     time, not video time, and smear across frames. */
+  #nav .nav-item { transition: none; }
 
   /* Video-sized section heads, in the site's own tokens. */
   .vhead { left: 160px; width: 1600px; }
@@ -49,9 +52,11 @@
 
   /* 6. Outro */
   #outro { left: 0; top: 0; width: var(--W); height: var(--H); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; }
-  #outro .brand { font-size: 132px; line-height: 132px; font-weight: 600; letter-spacing: -0.035em; color: var(--color-text); }
+  #outro .brand { display: flex; align-items: center; gap: 36px; font-size: 132px; line-height: 132px; font-weight: 600; letter-spacing: -0.035em; color: var(--color-text); }
+  #outro .brand img { width: 132px; height: 132px; border-radius: 24px; }
   #outro .cta-row { display: flex; align-items: center; gap: 36px; }
-  #outro .button-primary { height: 76px; padding: 0 40px; font-size: 32px; border-radius: 8px; }
+  /* No CSS transition: renderAt sets the hover and pressed fills per frame. */
+  #outro .button-primary { height: 76px; padding: 0 40px; font-size: 32px; border-radius: 8px; transition: none; }
   #outro .url { font-family: var(--font-mono); font-size: 34px; color: var(--color-text-secondary); }
   #outro .caption { font-size: 22px; line-height: 28px; letter-spacing: 0.06em; }
 
@@ -59,10 +64,12 @@
 
   /* ---- Vertical, 1080x1920, for a phone held upright -----------------------
      The site's own layout below 1024px: demo and cohort stack, the nav keeps
-     only the wordmark and the button. Everything is sized to read on a phone,
-     where one video pixel is about a third of a point. */
+     only the logo, the wordmark and the button (the site hides Log in on
+     phones too). Everything is sized to read on a phone, where one video
+     pixel is about a third of a point. */
   html.vertical #nav { width: 720px; transform: scale(1.5); transform-origin: top left; }
-  html.vertical #nav .nav-items { display: none; }
+  html.vertical #nav .nav-items,
+  html.vertical #nav .nav-soon { display: none; }
   html.vertical .vhead { left: 72px; width: 936px; }
   html.vertical .vhead h2 { font-size: 36px; line-height: 44px; margin-bottom: 14px; }
   html.vertical .vhead p { font-size: 64px; line-height: 74px; max-width: 936px; }
@@ -84,7 +91,8 @@
   html.vertical #numbers .number .label { font-size: 16px; line-height: 22px; }
   html.vertical #numbers .number .note { font-size: 15px; line-height: 20px; }
   html.vertical #outro { gap: 64px; }
-  html.vertical #outro .brand { font-size: 200px; line-height: 200px; }
+  html.vertical #outro .brand { font-size: 200px; line-height: 200px; gap: 48px; }
+  html.vertical #outro .brand img { width: 180px; height: 180px; border-radius: 32px; }
   html.vertical #outro .cta-row { flex-direction: column; gap: 40px; }
   html.vertical #outro .button-primary { height: 108px; padding: 0 56px; font-size: 46px; }
   html.vertical #outro .url { font-size: 44px; }
@@ -120,7 +128,7 @@
 
   <section class="scene" id="s6">
     <div class="layer" id="outro">
-      <div class="brand">Sihha</div>
+      <div class="brand"><img src="site/apple-touch-icon.png" alt="" />Sihha</div>
       <div class="cta-row"><span id="cta"></span><span class="url">sihha-sooty.vercel.app</span></div>
       <span class="caption">Early access · not for clinical decisions</span>
     </div>
@@ -249,8 +257,12 @@ window.renderAt = (t) => {
     $("#texture").style.opacity = Number($("#texture").style.opacity) * (1 - prog(t, c1.end - 0.25, 0.25));
   }
 
-  // Nav: the site's own chrome, from the reveal to the end.
+  // Nav: the site's own chrome, from the reveal to the end. Its active tab
+  // follows the scene: About us over the hero, How it works from the demo on.
   enter($("#nav"), t, c2.start, 0.35, -12);
+  const [aboutTab, howTab] = $$("#nav .nav-items a");
+  aboutTab.classList.toggle("active", t < c3.start);
+  howTab.classList.toggle("active", t >= c3.start);
 
   // 2. Reveal
   {
@@ -340,7 +352,8 @@ window.renderAt = (t) => {
     const button = $("#cta .button-primary");
     const pressAt = 2 * BEAT;
     const pressed = u >= pressAt && u < pressAt + 0.16;
-    button.style.background = pressed ? "var(--color-accent-pressed)" : u >= pressAt - 0.25 && u < pressAt + 0.7 ? "var(--color-accent-hover)" : "";
+    // The site's own hover and pressed fills for its primary button (teal).
+    button.style.background = pressed ? "var(--color-brand-pressed)" : u >= pressAt - 0.25 && u < pressAt + 0.7 ? "var(--color-brand-hover)" : "";
     if (u >= 0.7) {
       const target = centre(button, 30, 8);
       const from = window.FROM;
