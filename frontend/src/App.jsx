@@ -6,19 +6,42 @@ import Login from "./Login.jsx";
 import { useSession } from "./supabase.js";
 
 /**
- * Three pages, chosen by the URL fragment: the public landing page, #/login,
- * and the review dashboard at #/app.
+ * Pages, chosen by the URL fragment. The public site is About us (the home
+ * page), #/how-it-works and #/waitlist. #/login and the review dashboard at
+ * #/app are kept but not linked while sign-in is on hold.
  *
  * The dashboard needs a signed-in session, but this redirect is only manners.
  * The real gate is on Supabase's side: the results it shows come from a
  * private bucket that answers a signed-in user and no one else.
  */
+
+// The site used to be one page with section anchors. Links to those anchors
+// are already shared, so each one goes to the page its section now lives on.
+const LEGACY_ANCHORS = {
+  "#how": "#/how-it-works",
+  "#demo": "#/how-it-works",
+  "#cohort": "#/how-it-works",
+  "#evidence": "#/how-it-works",
+  "#register": "#/waitlist",
+};
+
+function currentRoute() {
+  const moved = LEGACY_ANCHORS[window.location.hash];
+  // replaceState, so the back button doesn't return to the old anchor.
+  if (moved) window.history.replaceState(null, "", moved);
+  return window.location.hash;
+}
+
 export default function App() {
-  const [route, setRoute] = useState(() => window.location.hash);
+  const [route, setRoute] = useState(currentRoute);
   const session = useSession();
 
   useEffect(() => {
-    const onChange = () => setRoute(window.location.hash);
+    const onChange = () => {
+      setRoute(currentRoute());
+      // A new page starts at its top, not at the scroll position of the last one.
+      window.scrollTo(0, 0);
+    };
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
@@ -29,7 +52,9 @@ export default function App() {
     return <Dashboard />;
   }
   if (route.startsWith("#/login")) return <Login session={session} />;
-  return <Landing />;
+  if (route.startsWith("#/how-it-works")) return <Landing page="how" />;
+  if (route.startsWith("#/waitlist")) return <Landing page="waitlist" />;
+  return <Landing page="about" />;
 }
 
 function Redirect({ to }) {

@@ -1,25 +1,27 @@
 /* Landing page — same tokens as the app, same restraint.
  *
- * One blue button is the only saturated fill on the page. Everything else is
- * hairlines, type, and the entity underlines carried over from the review
- * tool, so the public page and the product look like one thing.
+ * The teal call-to-action button is the only saturated fill on the page.
+ * Everything else is hairlines, type, two small teal brand marks, and the
+ * entity underlines carried over from the review tool, so the public page and
+ * the product look like one thing.
  */
 
+/* Teal fill with a navy label: white on this teal would be 2.2:1. */
 .button-primary {
   display: inline-flex;
   align-items: center;
   height: var(--height-control);
   padding: 0 var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-text-inverse);
+  background: var(--color-brand);
+  color: var(--color-accent);
   border: none;
   border-radius: var(--radius-button);
   font-weight: 500;
   text-decoration: none;
   transition: background-color 100ms linear;
 }
-.button-primary:hover { background: var(--color-accent-hover); }
-.button-primary:active { background: var(--color-accent-pressed); }
+.button-primary:hover { background: var(--color-brand-hover); }
+.button-primary:active { background: var(--color-brand-pressed); }
 .button-primary[disabled] {
   background: var(--color-border);
   color: var(--color-text-muted);
@@ -41,16 +43,54 @@
 }
 .button-secondary:hover { background: var(--color-surface-sunken); }
 
+/* Public nav: brand left, the two pages centred as tabs, account and the one
+   call to action right. Three grid columns keep the tabs centred on the bar,
+   however wide the two sides are. */
+.landing .nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: "brand tabs cta";
+}
+.landing .wordmark {
+  grid-area: brand;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+/* The supplied logo is a square tile with its own dark ground; its corners
+   take the button radius so it sits with the controls beside it. */
+.landing .wordmark .logo { display: block; border-radius: var(--radius-button); }
+.landing .nav-items { grid-area: tabs; }
 .landing .nav-item { text-decoration: none; }
 /* Log in, then the primary action: Design.md puts account controls right. */
 .landing .nav-cta {
-  margin-left: auto;
+  grid-area: cta;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
+
+/* Log in is not built yet: a disabled nav item and a badge that says so. */
+.nav-soon { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-2); }
+.nav-soon .nav-item:disabled { color: var(--color-text-muted); background: none; cursor: not-allowed; }
+
+/* Phones: brand and the call to action on the first row, the tabs on a
+   second, so the two pages stay one tap away. Log in, which does nothing
+   yet, gives up its room. */
 @media (max-width: 760px) {
-  .landing .nav-items { display: none; }
+  .landing .nav {
+    height: auto;
+    padding-block: var(--space-2);
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand cta" "tabs tabs";
+    row-gap: var(--space-1);
+  }
+  .landing .nav-items { justify-self: start; margin-left: calc(-1 * var(--space-3)); }
+  .nav-soon { display: none; }
 }
 
 .hero,
@@ -91,6 +131,30 @@
 }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
 
+/* Brand marks, in the logo's teal and never as text: a 40px segment on the
+   hairline under the hero caption and under each section heading, and a
+   square before each "Stage N" label. */
+.hero > .caption { position: relative; padding-bottom: var(--space-3); align-self: flex-start; }
+.landing .section-head { position: relative; }
+.hero > .caption::after,
+.landing .section-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 40px;
+  height: 2px;
+  background: var(--color-brand);
+}
+.stage-number { display: inline-flex; align-items: center; gap: var(--space-2); }
+.stage-number::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+
 /* "Built for HIPAA": a caption naming the row, then Design.md's outlined
    neutral badges. No fill and no colour: these are facts, not alerts. */
 .trust {
@@ -115,6 +179,9 @@
   scroll-margin-top: calc(var(--height-nav) + 16px);
 }
 .landing .section > .section-head { margin-bottom: var(--space-6); }
+/* A section that is only a header ("Who it's for") keeps the usual 64px gap. */
+.landing .section > .section-head:last-child { margin-bottom: 0; }
+.landing .section-head a { color: var(--color-accent); }
 
 /* ---- stages ------------------------------------------------------------ */
 .stages {
@@ -232,6 +299,26 @@
   color: var(--color-text-secondary);
 }
 .caveats strong { color: var(--color-text); font-weight: 500; }
+
+/* ---- closing call to action ---------------------------------------------- */
+/* The last block on About us and How it works. A plain surface card, so the
+   blue button is still the only saturated fill. */
+.cta-band {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+.cta-band p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  max-width: var(--width-prose);
+}
 
 /* ---- waitlist ----------------------------------------------------------- */
 .waitlist {

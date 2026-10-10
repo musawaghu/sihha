@@ -20,25 +20,30 @@ const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Applic
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080 });
-  await page.goto(`${SITE}/`, { waitUntil: "networkidle0" });
-  await page.click(".cohort tbody tr"); // open Admission 01's contributors
+  const html = (selector) => page.$eval(selector, (el) => el.outerHTML).catch(() => null);
 
-  const parts = await page.evaluate(() => {
-    const html = (selector) => document.querySelector(selector)?.outerHTML ?? null;
-    return {
-      nav: html(".nav"),
-      heroCaption: html(".hero .caption"),
-      heroTitle: html(".hero h1"),
-      heroLede: html(".hero .hero-lede"),
-      heroTechnical: html(".hero .hero-technical"),
-      demoNote: html(".demo-note"),
-      demoRecord: html(".demo-record"),
-      cohortTable: html(".cohort-table"),
-      cohortDetail: html(".cohort-detail"),
-      numbers: html(".numbers"),
-      caveats: html(".caveats"),
-      buttonPrimary: html(".hero .button-primary"),
-    };
+  // The hero lives on the home page (About us); the demo, cohort and numbers
+  // on How it works.
+  await page.goto(`${SITE}/`, { waitUntil: "networkidle0" });
+  const parts = {
+    nav: await html(".nav"),
+    heroCaption: await html(".hero .caption"),
+    heroTitle: await html(".hero h1"),
+    heroLede: await html(".hero .hero-lede"),
+    heroTechnical: await html(".hero .hero-technical"),
+    buttonPrimary: await html(".hero .button-primary"),
+  };
+  await page.goto(`${SITE}/#/how-it-works`, { waitUntil: "networkidle0" });
+  // A hash change re-renders in place, so wait for the page rather than the load.
+  await page.waitForSelector(".cohort tbody tr");
+  await page.click(".cohort tbody tr"); // open Admission 01's contributors
+  Object.assign(parts, {
+    demoNote: await html(".demo-note"),
+    demoRecord: await html(".demo-record"),
+    cohortTable: await html(".cohort-table"),
+    cohortDetail: await html(".cohort-detail"),
+    numbers: await html(".numbers"),
+    caveats: await html(".caveats"),
   });
   const missing = Object.keys(parts).filter((key) => !parts[key]);
   if (missing.length) throw new Error(`not found on the live page: ${missing.join(", ")}`);

@@ -1,9 +1,10 @@
 /* Sihha design system — tokens transcribed from Design.md.
  *
  * Light only, by decision. Elevation is a background step plus a 1px hairline,
- * never a shadow. Saturated colour is rationed: blue means "you can act on
- * this", the entity hues mark spans and nothing else, and the risk trio means
- * only risk. Nothing here is coloured because colour would look nice there.
+ * never a shadow. Saturated colour is rationed: navy means "you can act on
+ * this", the logo's teal fills the one call to action and marks the brand,
+ * the entity hues mark spans and nothing else, and the risk trio means only
+ * risk. Nothing here is coloured because colour would look nice there.
  *
  * Two deviations from Design.md, both deliberate and both because the product
  * differs from what that document anticipated:
@@ -16,22 +17,29 @@
  */
 
 :root {
-  /* Neutrals — structure and text */
-  --color-canvas: #fafaf9;
+  /* Neutrals — structure and text. White ground; the greys lean cool, toward
+     the navy. Cards are white too and carried by their hairline. */
+  --color-canvas: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-sunken: #f4f4f5;
-  --color-border: #e4e4e7;
-  --color-border-strong: #d4d4d8;
-  --color-text: #18181b;
-  --color-text-secondary: #52525b;
-  --color-text-muted: #6e6e77; /* lightest grey at 4.5:1 on canvas, surface, sunken and accent wash */
-  --color-text-inverse: #fafaf9;
+  --color-surface-sunken: #f4f6f8;
+  --color-border: #e4e7ec;
+  --color-border-strong: #d0d5dd;
+  --color-text: #101828;
+  --color-text-secondary: #475467;
+  --color-text-muted: #667085; /* 5.0:1 on white, 4.6:1 on sunken: the lightest that keeps AA */
+  --color-text-inverse: #ffffff;
 
-  /* Accent — action only */
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e40af;
-  --color-accent-pressed: #1e3a8a;
-  --color-accent-wash: #eff4ff;
+  /* Accent — action only. Navy, the logo's ground. */
+  --color-accent: #0e3a6b;
+  --color-accent-hover: #0a2e57;
+  --color-accent-pressed: #082545;
+  --color-accent-wash: #f1f5fb; /* light enough that an amber numeral on a selected row keeps 4.5:1 */
+
+  /* Brand — the logo's teal. Fills the primary button (with a navy label:
+     white on it is 2.2:1) and draws the brand marks. Never text. */
+  --color-brand: #22c3b4;
+  --color-brand-hover: #45cfc2; /* lighter, not darker, so the navy label keeps its contrast */
+  --color-brand-pressed: #63d7cc;
 
   /* Semantic — risk and state */
   --color-danger: #b91c1c;
@@ -42,7 +50,7 @@
   --color-entity-medication: #7c3aed;
   --color-entity-condition: #0f766e;
   --color-entity-lab: #a16207;
-  --color-entity-redacted: #a1a1aa;
+  --color-entity-redacted: #98a2b3;
 
   /* Spacing, 4px base */
   --space-1: 4px;
