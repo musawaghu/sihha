@@ -35,14 +35,21 @@ Decided with him in plan mode:
   - Log in is disabled and can't be reached by keyboard.
   - How it works still renders 6 entity marks, 10 cohort rows and 4 numbers.
   - The four old anchors land on the right page, and a tab switch starts at the top.
-  - The only page error is `/favicon.ico` 404, which the live site has too. It can come with the logo.
+  - The only page error was `/favicon.ico` 404, which the live site has too. The logo fixed it; see below.
+- **Logo added (same PR).** Musa supplied a 1024px JPG, a gradient cross with a note on a dark ground. Headless
+  Chrome's canvas resized it, so no new dependency was needed, into:
+  - `logo-64.png` for the nav, shown at 28px with 6px corners;
+  - `favicon-32.png`;
+  - `apple-touch-icon.png`.
+
+  `Design.md` records the brand row and the logo exception: the mark keeps its own gradient, and the interface doesn't
+  borrow it. After the change, the checks show no failed requests and 0 contrast failures.
 - **The video scraper still works:** `extract.js` against the local build finds all 12 parts, with Admission 01's
   contributors open.
 - **Looked at:** all three pages on desktop, plus the phone nav on both pages.
 - **Open:**
   - the committed launch video still shows "Register interest" and the old one-page nav; re-rendering needs Musa's
     OK;
-  - the logo file;
   - About us copy is new, and Musa should read it. It makes no numeric claims, and the HRRP reference is a public
     fact.
 

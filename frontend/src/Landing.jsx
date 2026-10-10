@@ -112,8 +112,16 @@ export default function Landing({ page }) {
       {/* Design.md's public nav: brand left, the two pages centred as tabs,
           account and the one call to action right. */}
       <nav className="nav">
-        {/* Logo slot: the mark goes left of the wordmark once there is one. */}
+        {/* The logo mark, then the wordmark, as one link home. alt is empty
+            because the name follows it in text. */}
         <a className="wordmark" href="#/">
+          <img
+            className="logo"
+            src={`${import.meta.env.BASE_URL}logo-64.png`}
+            alt=""
+            width="28"
+            height="28"
+          />
           Sihha
         </a>
         <div className="nav-items">

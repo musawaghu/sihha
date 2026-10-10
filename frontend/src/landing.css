@@ -49,7 +49,18 @@
   grid-template-columns: 1fr auto 1fr;
   grid-template-areas: "brand tabs cta";
 }
-.landing .wordmark { grid-area: brand; justify-self: start; color: var(--color-text); text-decoration: none; }
+.landing .wordmark {
+  grid-area: brand;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+/* The supplied logo is a square tile with its own dark ground; its corners
+   take the button radius so it sits with the controls beside it. */
+.landing .wordmark .logo { display: block; border-radius: var(--radius-button); }
 .landing .nav-items { grid-area: tabs; }
 .landing .nav-item { text-decoration: none; }
 /* Log in, then the primary action: Design.md puts account controls right. */

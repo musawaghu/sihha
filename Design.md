@@ -221,7 +221,8 @@ Destructive actions use the secondary button with text `--color-danger` and bord
 | Shadow | none |
 | Padding | `0 var(--gutter)` |
 | Layout | App (dashboard): wordmark left, nav items left-adjacent, account menu right. Public site: three columns, `1fr auto 1fr` — brand left, page tabs centred on the bar, account and the call to action right. |
-| Brand | Logo mark 24px tall, `--space-2` left of the wordmark, both one link to the home page. Until a logo file exists, the wordmark stands alone; no placeholder mark. |
+| Brand | Logo mark (`frontend/public/logo-64.png`) at 28px with `--radius-button` corners, `--space-2` left of the wordmark, both one link to the home page. The same mark is the favicon (`favicon-32.png`) and the Apple touch icon. |
+| Logo exception | The logo is a supplied brand asset with its own dark ground and gradient. The no-gradient and colour-rationing rules govern the interface, not the mark; nothing else on the page borrows its colours. |
 | Account, public | "Log in" as a nav item, then the primary button "Join the waitlist". While sign-in is not built, Log in is a `disabled` nav item in `--color-text-muted` with a neutral badge reading "Coming soon" — never a link to a page that can't sign anyone in. |
 | Below 760px, public | Two rows: brand and the primary button, then the page tabs, left-aligned under the wordmark. Log in is hidden until it works. |
 | Item, rest | `--text-body`, `--color-text-secondary`, padding `0 12px`, height 32px, radius 6px |
