@@ -223,9 +223,11 @@ flowchart LR
   - `preview.json`: the first note, trimmed, with its highlights;
   - `cohort.json`: ten held-out admissions spread across the risk range, each with its five biggest reasons.
 - **The frontend** (`frontend/`, React built with Vite, hosted on Vercel) is a static site:
-  - `App.jsx` picks the page from the URL fragment: the landing page, `#/login` or `#/app`;
-  - `Landing.jsx` fetches the two JSON files through `useJson.js`;
-  - `WaitlistForm.jsx` posts the "Register interest" form to Formspree.
+  - `App.jsx` picks the page from the URL fragment: About us (`#/`), `#/how-it-works`, `#/waitlist`, or the
+    unlinked `#/login` and `#/app`;
+  - `Landing.jsx` renders the three public pages around one nav and footer, and fetches the two JSON files through
+    `useJson.js`;
+  - `WaitlistForm.jsx` posts the "Join the waitlist" form to Formspree.
 - **`publish_results.py`** with `Login.jsx`, `Dashboard.jsx` and `results.js` make up the private review dashboard.
   It's built but switched off until a Supabase project exists.
 

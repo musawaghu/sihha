@@ -12,6 +12,7 @@ Two things were resolved by judgment rather than by answer. Flagging them so the
 
 1. **"Elite Health" could not be identified.** Cursor and Omanta anchor the visual direction below — warm white ground, one deep accent, generous air, sharp geometry, scientific rather than decorative. If Elite Health pulls somewhere else, say so and this document changes.
 2. **Density was answered twice, inconsistently.** "Clinical instrument" and 32px triage rows were chosen early; "not dense and cramped" was chosen last. The later answer wins, and the two are reconciled by separating *precision* from *compression*: this system is unornamented and exact, but it is not packed. Triage rows are 44px, not 32px. Instrument quality comes from tabular numerals, hairline rules, and the absence of decoration — never from squeezing.
+3. **Tandem Health is a structural reference for the public site (2026-10), not a visual one.** Its nav layout, its split between a "why" page and a "how" page, and its closing call to action are borrowed; its look is not. *Public site* below lists what was taken and what was left.
 
 ---
 
@@ -219,7 +220,10 @@ Destructive actions use the secondary button with text `--color-danger` and bord
 | Border | `1px solid --color-border` on the bottom edge only |
 | Shadow | none |
 | Padding | `0 var(--gutter)` |
-| Layout | Wordmark left, nav items left-adjacent, account menu right |
+| Layout | App (dashboard): wordmark left, nav items left-adjacent, account menu right. Public site: three columns, `1fr auto 1fr` — brand left, page tabs centred on the bar, account and the call to action right. |
+| Brand | Logo mark 24px tall, `--space-2` left of the wordmark, both one link to the home page. Until a logo file exists, the wordmark stands alone; no placeholder mark. |
+| Account, public | "Log in" as a nav item, then the primary button "Join the waitlist". While sign-in is not built, Log in is a `disabled` nav item in `--color-text-muted` with a neutral badge reading "Coming soon" — never a link to a page that can't sign anyone in. |
+| Below 760px, public | Two rows: brand and the primary button, then the page tabs, left-aligned under the wordmark. Log in is hidden until it works. |
 | Item, rest | `--text-body`, `--color-text-secondary`, padding `0 12px`, height 32px, radius 6px |
 | Item, hover | Text `--color-text`, background `--color-surface-sunken` |
 | Item, active | Text `--color-accent`, background `--color-accent-wash`, weight 500 |
@@ -350,9 +354,37 @@ Modals additionally place a `rgba(24, 24, 27, 0.32)` scrim over the page. The sc
 - *Review queue* — single column, 720px max. One item per card, decision actions bottom-right.
 - *Settings and forms* — single column, 640px max, labels above fields.
 
-**Alignment.** Text and labels align left. Every numeral aligns right, in every context. Section headers align to the content column, not the shell. Nothing is centered except the shell itself and empty-state text.
+**Alignment.** Text and labels align left. Every numeral aligns right, in every context. Section headers align to the content column, not the shell. Nothing is centered except the shell itself, empty-state text, and the public nav's page tabs.
 
 **Breakpoints.** 640px, 1024px, 1280px. Below 1024px, multi-column layouts collapse to one column in reading order.
+
+---
+
+## Public site
+
+The public site is two pages and a form, chosen by the URL fragment. The nav's two tabs switch between the pages; the active one takes the nav item's active state.
+
+| Route | Tab | Holds |
+|---|---|---|
+| `#/` | About us (home) | The hero (early-access caption, headline, lede, technical line, "Join the waitlist" and "See how it works", the Built for HIPAA facts). Then *The problem*, three points; *What Sihha does about it*, three points; *Who it's for*, which names the teams it serves and says where the product is today. Then the closing call to action. |
+| `#/how-it-works` | How it works | The four stages, *See it run* (the annotated synthetic note and what came out), the discharge cohort, and the accuracy measurements with their caveats. Then the closing call to action. |
+| `#/waitlist` | — | The waitlist copy and form. Reached from the nav's primary button and every closing call to action. |
+
+**Rules.**
+
+- Problem and solution points are cards in the stage-card pattern: a title and two or three sentences, three to a row. No icons, no statistics without a source.
+- The closing call to action is a Level 1 card at the end of each page: a heading and one sentence on the left, the primary button on the right. It is the only repeat of the primary button below the hero.
+- A page switch starts at the top of the new page. Anchors from the old one-page site (`#how`, `#demo`, `#cohort`, `#evidence`, `#register`) redirect to the page that now holds them, so links already shared keep working.
+- Everything shown is synthetic or measured, and every accuracy number sits on How it works with its sample size, including the one that misses its target.
+
+**From Tandem Health, and not.** Tandem (tandemhealth.ai) sells an ambient scribe to clinicians at the point of care; Sihha reads documents after the fact. Its site was used for structure only.
+
+| Borrowed | Left |
+|---|---|
+| Brand left, pages centred, a quiet "Log in" and one solid call to action right | The full-screen video hero (no motion) |
+| Separate pages for why (About us) and how (How it works), instead of one long scroll | Pill buttons (8px is the radius ceiling) |
+| A closing call to action at the end of each page | The lime accent and serif display face (one accent, one family) |
+| | Customer logos, testimonials and stat counters (there are none that are real yet) |
 
 ---
 
@@ -380,6 +412,8 @@ radius            button 6px · input 6px · card 8px · badge 4px · max 8px
 shadows           none, except dropdown / modal / tooltip / popover
 motion            none, except background-color 100ms on hover
 page max-width    1280px · prose 68ch · section gap 64px · row height 44px
+public nav        brand left · About us | How it works centred · Log in (Coming soon) + Join the waitlist right
+public routes     #/ About us · #/how-it-works · #/waitlist
 ```
 
 ### Example prompts

@@ -1,5 +1,51 @@
 # Todo
 
+## 2026-10-09: About us / How it works, after Tandem Health
+
+Musa asked to compare Tandem Health with Sihha, take inspiration from its site, and restructure ours:
+- the logo and name top left;
+- About us (the problem and our solution) and How it works (the stages, See it run, the accuracy numbers) in the
+  middle;
+- a Log in that says Coming soon, and "Join the waitlist" in place of "Register interest", on the right.
+
+Decided with him in plan mode:
+- `Design.md` plus the build, in one PR;
+- two pages, About us as home;
+- he supplies the logo, and the wordmark stands until then;
+- Log in greyed out with a Coming soon badge.
+
+- [x] `Design.md`: the nav bar rows (public layout, brand and logo slot, coming-soon Log in, phone layout), a new
+  *Public site* section (routes, page contents, rules, borrowed from Tandem vs left), the alignment exception, the
+  Assumptions note and the quick reference.
+- [x] `App.jsx`: `#/how-it-works` and `#/waitlist`, About as the default, old anchors redirected, scroll to the top
+  on a page switch.
+- [x] `Landing.jsx`: one nav and footer around three pages. Existing sections are regrouped, not rewritten. New:
+  The problem, What Sihha does about it, Who it's for, and the closing call to action.
+- [x] `landing.css`: a three-column nav grid with centred tabs, a two-row phone nav, the coming-soon state, and the
+  CTA band.
+- [x] The rename to "Join the waitlist" in `WaitlistForm.jsx`, `Login.jsx`, `.env.example` and
+  `docs/architecture.md`. The Formspree email subject is kept.
+- [x] `marketing/launch-video/extract.js` reads the hero from `/` and the demo, cohort and numbers from
+  `#/how-it-works`. No re-render.
+
+### Review (2026-10-09)
+- **Checked headless** on the built site: About us, How it works and the waitlist at 1440, 860 and 390 px.
+  - 0 contrast failures and 0 overflow everywhere.
+  - Tabs are centred on the bar at desktop and tablet, and the right tab is active on each page.
+  - Log in is disabled and can't be reached by keyboard.
+  - How it works still renders 6 entity marks, 10 cohort rows and 4 numbers.
+  - The four old anchors land on the right page, and a tab switch starts at the top.
+  - The only page error is `/favicon.ico` 404, which the live site has too. It can come with the logo.
+- **The video scraper still works:** `extract.js` against the local build finds all 12 parts, with Admission 01's
+  contributors open.
+- **Looked at:** all three pages on desktop, plus the phone nav on both pages.
+- **Open:**
+  - the committed launch video still shows "Register interest" and the old one-page nav; re-rendering needs Musa's
+    OK;
+  - the logo file;
+  - About us copy is new, and Musa should read it. It makes no numeric claims, and the HRRP reference is a public
+    fact.
+
 ## 2026-10-09: make the site's muted grey readable
 
 Musa tried two more palettes (Ivory, Sage; both kept as private artifacts) and chose to keep the original. The one

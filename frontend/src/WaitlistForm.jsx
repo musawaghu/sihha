@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 /**
- * Register interest.
+ * Join the waitlist.
  *
  * Posts to whatever endpoint `VITE_WAITLIST_ENDPOINT` names — a form service
  * (Formspree, Tally, Basin) or, later, Sihha's own API. The form stays on the
@@ -161,7 +161,7 @@ export default function WaitlistForm() {
 
       <div className="field-actions">
         <button type="submit" className="button-primary" disabled={state === "sending"}>
-          {state === "sending" ? "Sending…" : "Register interest"}
+          {state === "sending" ? "Sending…" : "Join the waitlist"}
         </button>
         <p className="form-note">
           Your address is used to email you about Sihha and nothing else. No
