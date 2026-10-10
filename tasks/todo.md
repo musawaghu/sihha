@@ -1,5 +1,27 @@
 # Todo
 
+## 2026-10-09: make the site's muted grey readable
+
+Musa tried two more palettes (Ivory, Sage; both kept as private artifacts) and chose to keep the original. The one
+fix carried over: `--color-text-muted` `#a1a1aa` fails WCAG AA on every background it sits on, at 2.3–2.6:1. It
+carries the sample-size notes under the numbers, the stage labels, the form notes and the footer provenance.
+
+- [x] `--color-text-muted` → `#6e6e77` in `frontend/src/styles.css`. It's the lightest grey in the same zinc hue at 4.5:1 or better
+  on canvas (4.83), surface (5.05), sunken (4.59) and accent wash (4.58). Zinc-500 `#71717a` fails on the last two
+  (4.40).
+- [x] `Design.md` token table updated to match.
+- [x] Nothing else changes: `--color-entity-redacted` keeps `#a1a1aa`, because it's an underline, not text.
+
+### Review (2026-10-09)
+- **Contrast checked.** A headless sweep of every visible text node and placeholder on the built site, at 1440 and
+  390 px, on the landing page and sign-in: 19 failures on `main`, 0 on the branch. No overflow and no page errors.
+- **Nothing else changed.** The computed colour, background, border and decoration colour of all 342 landing
+  elements were diffed against `main`. 15 changed, and every change is the old grey becoming the new one.
+- **Looked at:** the stage labels and the numbers strip. They are readable and still lighter than the labels above
+  them.
+- **Not rendered:** the review dashboard (`#/app`) needs a Supabase sign-in, which is on hold. It uses the same token,
+  and the new grey passes on the backgrounds it uses there (surface, sunken, wash), by calculation.
+
 ## 2026-10-08: explain the code (architecture doc and guide comments)
 
 Plan approved in plan mode. Musa wants to follow his own codebase. Decided with him:

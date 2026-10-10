@@ -36,7 +36,7 @@ Every color below has exactly one job. Colors without a job were cut.
 | Border strong | `#D4D4D8` | `--color-border-strong` | Input borders at rest, secondary button borders, hover state of `--color-border`. |
 | Text primary | `#18181B` | `--color-text` | Body copy, headings, table values, numerals. |
 | Text secondary | `#52525B` | `--color-text-secondary` | Labels, table headers, metadata, supporting copy under a heading. |
-| Text muted | `#A1A1AA` | `--color-text-muted` | Placeholder text, disabled text, timestamps, unit suffixes. |
+| Text muted | `#6E6E77` | `--color-text-muted` | Placeholder text, disabled text, timestamps, unit suffixes. The lightest grey that keeps 4.5:1 on canvas, surface, sunken and accent wash; it was `#A1A1AA` (2.3–2.6:1) until 2026-10. |
 | Text inverse | `#FAFAF9` | `--color-text-inverse` | Text on `--color-accent` fills. Primary button label only. |
 
 ### Accent — action and completion
