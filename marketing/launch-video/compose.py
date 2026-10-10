@@ -195,7 +195,7 @@ for i, name in enumerate(["D5", "F#5", "A5", "B5"]):  # evidence tiles
 keys.add(at(30), piano(note_hz("E2"), 2.2, 0.9))  # one low note under the 0.77
 keys.add(at(30.5), piano(note_hz("B3"), 1.8, 0.35), pan=0.2)
 
-fx.add(at(35), click(0.06), gain=0.5)  # Register interest, pressed
+fx.add(at(35), click(0.06), gain=0.5)  # Join the waitlist, pressed
 fx.add(at(35), pluck(note_hz("A6"), 1.6, 0.15), gain=0.35)
 fx.add(at(35) + int(0.09 * SR), pluck(note_hz("D7"), 1.8, 0.15), gain=0.25)
 
