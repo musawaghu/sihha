@@ -1,25 +1,27 @@
 /* Landing page — same tokens as the app, same restraint.
  *
- * One blue button is the only saturated fill on the page. Everything else is
- * hairlines, type, and the entity underlines carried over from the review
- * tool, so the public page and the product look like one thing.
+ * The teal call-to-action button is the only saturated fill on the page.
+ * Everything else is hairlines, type, two small teal brand marks, and the
+ * entity underlines carried over from the review tool, so the public page and
+ * the product look like one thing.
  */
 
+/* Teal fill with a navy label: white on this teal would be 2.2:1. */
 .button-primary {
   display: inline-flex;
   align-items: center;
   height: var(--height-control);
   padding: 0 var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-text-inverse);
+  background: var(--color-brand);
+  color: var(--color-accent);
   border: none;
   border-radius: var(--radius-button);
   font-weight: 500;
   text-decoration: none;
   transition: background-color 100ms linear;
 }
-.button-primary:hover { background: var(--color-accent-hover); }
-.button-primary:active { background: var(--color-accent-pressed); }
+.button-primary:hover { background: var(--color-brand-hover); }
+.button-primary:active { background: var(--color-brand-pressed); }
 .button-primary[disabled] {
   background: var(--color-border);
   color: var(--color-text-muted);
@@ -128,6 +130,30 @@
   max-width: var(--width-prose);
 }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+
+/* Brand marks, in the logo's teal and never as text: a 40px segment on the
+   hairline under the hero caption and under each section heading, and a
+   square before each "Stage N" label. */
+.hero > .caption { position: relative; padding-bottom: var(--space-3); align-self: flex-start; }
+.landing .section-head { position: relative; }
+.hero > .caption::after,
+.landing .section-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 40px;
+  height: 2px;
+  background: var(--color-brand);
+}
+.stage-number { display: inline-flex; align-items: center; gap: var(--space-2); }
+.stage-number::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
 
 /* "Built for HIPAA": a caption naming the row, then Design.md's outlined
    neutral badges. No fill and no colour: these are facts, not alerts. */

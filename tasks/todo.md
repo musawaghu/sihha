@@ -44,6 +44,20 @@ Decided with him in plan mode:
 
   `Design.md` records the brand row and the logo exception: the mark keeps its own gradient, and the interface doesn't
   borrow it. After the change, the checks show no failed requests and 0 contrast failures.
+- **New palette, from the logo (same PR).** Musa picked the "Teal buttons" variant of the Navy Teal draft. The other
+  drafts (Ivory, Sage) stay as artifacts.
+  - **Colours:** a white ground and cool greys; navy `#0E3A6B` for action (links, focus, selected, the button label);
+    teal `#22C3B4` as `--color-brand`, filling the primary button and drawing the brand marks. Teal is never text.
+  - **Brand marks:** the 40px segment under the hero caption and each section heading, and the square before each
+    Stage label.
+  - **Unchanged:** the risk trio and entity hues.
+  - **Docs:** `Design.md` updates the colour tables, the primary button spec, Do #6, the logo exception (the interface
+    now takes the logo's navy and teal, flat) and the quick reference.
+  - **Checks:**
+    - 0 contrast failures on every page at 1440, 860 and 390 px;
+    - computed colours confirmed;
+    - dashboard-only pairs computed: muted on wash 4.55, amber on wash 4.59, amber on a hovered row 4.64, navy on
+      teal hover 5.97.
 - **The video scraper still works:** `extract.js` against the local build finds all 12 parts, with Admission 01's
   contributors open.
 - **Looked at:** all three pages on desktop, plus the phone nav on both pages.
