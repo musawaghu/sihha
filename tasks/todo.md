@@ -1,5 +1,26 @@
 # Todo
 
+## 2026-10-12: the council's code day and site wording
+
+Musa adopted the council plan in `docs/council-review-2026-10-11.md` and is messaging people himself. These are the
+items it marks for Claude. A cloud L4 rerun was approved to explain the unlocated quotes.
+
+**PR 1, `fix/council-code-day`:**
+- [x] `eval/extraction_eval.py` splits unlocated quotes into "in the note, listed more often than it occurs" and
+  "not in the note", with examples. The helper parses extract.py's review detail, and a test pins that round trip.
+- [x] Rerun 200 synthetic notes on an L4 (us-central1-a; us-central1-b was out of stock). De-ID parity on the VM:
+  1.000 / 0.975 / 85.
+- [ ] Explain the jump from 4 to 257, then fix it or gate it, and record the report.
+- [x] `check_endpoint` accepts a `*.run.app` host only when it equals `SIHHA_CLOUD_RUN_HOST`, and the setting can't
+  allowlist anything else.
+- [x] De-ID reads a labelled value from the next line when the label line is empty: a short line, no colon, and
+  never after "Patient:". The strict xfail is now a passing test. Parity is unchanged: 1.000 / 0.975 / 85.
+- [x] `uv.lock` (uv 0.12.20) and `.github/workflows/tests.yml`, with SHA-pinned actions and a cached spaCy model.
+
+**PR 2, `site/lead-with-extraction`:**
+- [ ] The hero ends on the traceable record, the third About card becomes "Where it leads", each published number gets
+  a line saying what it means, and the post copy is reworded.
+
 ## 2026-10-09: About us / How it works, after Tandem Health
 
 Musa asked to compare Tandem Health with Sihha, take inspiration from its site, and restructure ours:
