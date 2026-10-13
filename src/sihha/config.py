@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # --- Evaluation gates --------------------------------------------------
     deid_recall_gate: float = 0.99
     extraction_f1_gate: float = 0.85
+    # Most medication and condition quotes that may be absent from their note.
+    # Each fact being traced to the note's own words is what the product claims;
+    # the 2026-10-12 run had 1 such quote in 2,714.
+    extraction_unlocated_gate: float = 0.01
     # Matches the best published baseline on UCI Diabetes 130-US Hospitals
     # (XGBoost, 0.667). The earlier 0.70 assumed MIMIC-IV features.
     readmission_auc_gate: float = 0.66
@@ -110,6 +114,7 @@ class Settings(BaseSettings):
     @field_validator(
         "deid_recall_gate",
         "extraction_f1_gate",
+        "extraction_unlocated_gate",
         "readmission_auc_gate",
     )
     @classmethod

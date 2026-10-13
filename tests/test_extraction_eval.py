@@ -12,6 +12,7 @@ from eval.extraction_eval import (
     TypeScore,
     Unlocated,
     count_unlocated,
+    gated_absent_quotes,
     gold_code,
     score_document,
     to_original,
@@ -145,3 +146,24 @@ def test_unlocated_quotes_split_into_surplus_repeats_and_absent_ones():
     assert unlocated.in_note == {"condition": 1}  # the second "CHF": the note has one
     assert unlocated.not_in_note == {"condition": 1}
     assert unlocated.examples_not_in_note == ["'sepsis' (condition)"]
+
+
+def test_the_traceability_gate_counts_only_medications_and_conditions():
+    """The 2026-10-12 run's counts: 226 invented lab quotes do not count."""
+    scores = {EntityType.MEDICATION: TypeScore(predicted=1013),
+              EntityType.CONDITION: TypeScore(predicted=1698)}
+    unlocated = Unlocated()
+    unlocated.in_note.update({"lab_finding": 28, "medication": 2})
+    unlocated.not_in_note.update({"lab_finding": 226, "condition": 1})
+    assert gated_absent_quotes(scores, unlocated) == (1, 2714)
+
+
+def test_a_long_quote_cut_mid_word_in_the_detail_still_counts_as_in_the_note():
+    """The detail keeps 80 characters; a word split by the cut must not read as absent."""
+    phrase = "chronic obstructive pulmonary disease with acute exacerbation requiring admission"
+    text = f"History: {phrase}. {phrase}."
+    _, review = _ground(text, EntityType.CONDITION, _mentions(phrase, phrase, phrase))
+    unlocated = Unlocated()
+    count_unlocated(text, review, unlocated)
+    assert unlocated.in_note == {"condition": 1}
+    assert unlocated.not_in_note == {}

@@ -71,6 +71,7 @@ _VOCABULARY = {EntityType.MEDICATION: RXNORM, EntityType.CONDITION: ICD10CM}
 # How extract.py words an unlocated quote's review item:
 # "<entity type> quote not found in note: '<the quote, up to 80 characters>'".
 _UNLOCATED_DETAIL = re.compile(r"^(\w+) quote not found in note: (.+)$", re.DOTALL)
+_DETAIL_QUOTE_CHARS = 80
 
 
 @dataclass
@@ -224,18 +225,36 @@ def count_unlocated(text: str, items: list[ReviewItem], unlocated: Unlocated) ->
     `text` is the text the model read. A quote `locate` finds there once
     nothing is claimed failed only because every occurrence was taken. The
     detail keeps a quote's first 80 characters, so a long one is judged by
-    its start.
+    its start, less the word the cut may have split.
     """
     for item in items:
         if item.reason is not ReviewReason.UNLOCATED_SPAN:
             continue
         entity_type, quote = unlocated_quote(item.detail)
+        if len(quote) >= _DETAIL_QUOTE_CHARS and " " in quote.strip():
+            quote = quote.strip().rsplit(maxsplit=1)[0]
         if locate(text, quote, 0, set()) is not None:
             unlocated.in_note[entity_type] += 1
         else:
             unlocated.not_in_note[entity_type] += 1
             if len(unlocated.examples_not_in_note) < 10:
                 unlocated.examples_not_in_note.append(f"{quote!r} ({entity_type})")
+
+
+def gated_absent_quotes(
+    scores: dict[EntityType, TypeScore], unlocated: Unlocated
+) -> tuple[int, int]:
+    """Medication and condition quotes not in their note, and all quotes in those lists.
+
+    Lab findings are left out: they have no gold, and on synthetic notes, which
+    report no labs, the model invents whole test panels (2026-10-12 run).
+    """
+    absent = sum(unlocated.not_in_note[t.value] for t in GATED)
+    quotes = sum(
+        scores[t].predicted + unlocated.in_note[t.value] + unlocated.not_in_note[t.value]
+        for t in GATED
+    )
+    return absent, quotes
 
 
 def report(scores: dict[EntityType, TypeScore], gate: float) -> bool:
@@ -342,11 +361,24 @@ def main() -> int:
     print(f"  not in the note: {not_in_note.total()} {dict(not_in_note)}")
     for example in unlocated.examples_not_in_note:
         print(f"    {example}")
+    absent, quotes = gated_absent_quotes(scores, unlocated)
+    absent_rate = absent / quotes if quotes else 0.0
+    traced = absent_rate <= settings.extraction_unlocated_gate
+    print(
+        f"  medication and condition quotes not in the note: {absent} of {quotes} "
+        f"({absent_rate:.2%}; gate {settings.extraction_unlocated_gate:.0%})"
+    )
     print(f"De-identified:    {'no (--no-deid)' if deidentifier is None else 'yes'}")
     print("\nNOTE: synthetic F1 is a development signal. n2c2 2018 and i2b2 2010 are the gate.")
 
+    if not traced:
+        print(
+            f"\nFAIL: more than {settings.extraction_unlocated_gate:.0%} of medication and "
+            "condition quotes are not in their note."
+        )
     if not passed:
         print(f"\nFAIL: extraction F1 below the {settings.extraction_f1_gate} gate.")
+    if not (passed and traced):
         return 1
     print(f"\nPASS: extraction F1 meets the {settings.extraction_f1_gate} gate.")
     return 0
