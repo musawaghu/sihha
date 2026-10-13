@@ -67,6 +67,14 @@ Yet the lab list costs one of the four model calls per note. Options:
 **Recommend (a) at the next GPU run.** It's one prompt line, the new split measures it, and the site keeps "lab
 findings".
 
+**Decided 2026-10-13: (a).** PRs #29 and #30 were merged first. The lab task in `extract.py` now says an empty list is
+the answer for a note that reports no tests, and that no test the note doesn't name may be listed. It's on
+`fix/empty-lab-list`, not yet measured. Measure at the next L4 run:
+- lab "not in the note" quotes should fall from 226;
+- located lab findings (1,613, on notes that have no labs) should fall;
+- medication and condition F1 should be unchanged, because those calls are separate;
+- on real text, confirm that lab findings don't vanish from notes that do report tests.
+
 **2. The 4.8% absent quotes on real text.** Look at it when there is gold, or when you can read examples yourself.
 Claude can write a local script that prints them for you, without reading them itself.
 
