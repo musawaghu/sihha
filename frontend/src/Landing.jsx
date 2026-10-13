@@ -47,8 +47,8 @@ const SOLUTION = [
     text: "Medications get RxNorm codes and diagnoses get ICD-10-CM codes, and every item is underlined at the words it came from, so a reviewer can check it against the note.",
   },
   {
-    title: "A risk score that shows its working",
-    text: "A separate model estimates the chance of readmission within 30 days and lists the facts that pushed the number up or down.",
+    title: "Where it leads",
+    text: "A risk score that shows its working: a separate model estimates the chance of readmission within 30 days and lists the facts that pushed the number up or down. Today it is trained on structured hospital records, not yet on notes.",
   },
 ];
 
@@ -90,11 +90,31 @@ const TRUST = [
   "Every extraction traced to its source text",
 ];
 
+// The note under each number says what it means for a reader, then the sample.
+// From docs/evals/2026-10-06-extraction-synthetic-200.txt: medication recall
+// 0.932 and precision 0.999; condition recall 0.636. AUROC is the chance a
+// readmitted patient is ranked above one who wasn't.
 const NUMBERS = [
-  ["De-identification recall", "1.000", "200 synthetic notes, all 18 categories"],
-  ["Medication extraction, F1", "0.96", "200 synthetic notes"],
-  ["Condition extraction, F1", "0.77", "200 synthetic notes — below target"],
-  ["Readmission AUROC", "0.671", "19,821 held-out admissions"],
+  [
+    "De-identification recall",
+    "1.000",
+    "Every identifier planted in 200 synthetic notes was removed, across all 18 categories.",
+  ],
+  [
+    "Medication extraction, F1",
+    "0.96",
+    "Finds about 93 in 100 medications and almost never invents one. 200 synthetic notes.",
+  ],
+  [
+    "Condition extraction, F1",
+    "0.77",
+    "Finds about 64 in 100 diagnoses, below the 0.85 target. 200 synthetic notes.",
+  ],
+  [
+    "Readmission AUROC",
+    "0.671",
+    "Ranks a patient who was readmitted above one who wasn't, about two times in three. 19,821 held-out admissions, from structured records rather than notes.",
+  ],
 ];
 
 export default function Landing({ page }) {
@@ -157,8 +177,8 @@ export default function Landing({ page }) {
               what was ruled out, what actually happened on the ward — are
               written in paragraphs, where no risk model or dashboard can reach
               them. Sihha reads a discharge summary and returns a coded,
-              structured record, plus a readmission risk score that shows its
-              working.
+              structured record, with every fact underlined at the words it
+              came from.
             </p>
             <p className="hero-technical">
               De-identification → entity extraction with source spans → RxNorm
@@ -203,8 +223,8 @@ export default function Landing({ page }) {
             <div className="section-head">
               <h2>What Sihha does about it</h2>
               <p>
-                It reads the discharge summary for you, in three steps, and every
-                step can be checked.
+                It reads the discharge summary for you, and every step can be
+                checked.
               </p>
             </div>
             <Points items={SOLUTION} />
