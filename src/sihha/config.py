@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     # Deliberately no default: which host may receive clinical text is decided
     # per environment, never inherited. See `sihha.llm.client.check_endpoint`.
     llm_endpoint: str | None = None
+    # The one Cloud Run host `llm_endpoint` may name, e.g. "medgemma-xyz.a.run.app".
+    # Every Cloud Run service shares the run.app domain, other people's included,
+    # so with this unset no *.run.app address is accepted and a typo in the
+    # endpoint cannot reach a stranger's service. The localhost proxy in
+    # deploy/medgemma/deploy.sh needs nothing here.
+    cloud_run_host: str | None = None
     # The name Ollama serves MedGemma under (deploy/medgemma/Dockerfile).
     llm_model: str = "sihha-medgemma"
     # 0.0 so a document and model version always give the same output (FR-23).
