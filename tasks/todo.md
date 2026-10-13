@@ -1,5 +1,75 @@
 # Todo
 
+## 2026-10-12: the council's code day and site wording
+
+Musa adopted the council plan in `docs/council-review-2026-10-11.md` and is messaging people himself. These are the
+items it marks for Claude. A cloud L4 rerun was approved to explain the unlocated quotes.
+
+**PR 1, `fix/council-code-day`:**
+- [x] `eval/extraction_eval.py` splits unlocated quotes into "in the note, listed more often than it occurs" and
+  "not in the note", with examples. The helper parses extract.py's review detail, and a test pins that round trip.
+- [x] Rerun 200 synthetic notes on an L4 (us-central1-a; us-central1-b was out of stock). De-ID parity on the VM:
+  1.000 / 0.975 / 85.
+- [x] Explain the jump from 4 to 257, then fix it or gate it, and record the report. It's model behaviour in the lab
+  list, so it's gated in the eval (see the review). The report is `docs/evals/2026-10-12-extraction-synthetic-200.txt`.
+- [x] `check_endpoint` accepts a `*.run.app` host only when it equals `SIHHA_CLOUD_RUN_HOST`, and the setting can't
+  allowlist anything else.
+- [x] De-ID reads a labelled value from the next line when the label line is empty: a short line, no colon, and
+  never after "Patient:". The strict xfail is now a passing test. Parity is unchanged: 1.000 / 0.975 / 85.
+- [x] `uv.lock` (uv 0.12.20) and `.github/workflows/tests.yml`, with SHA-pinned actions and a cached spaCy model.
+
+**PR 2, `site/lead-with-extraction` (#30):**
+- [x] The hero ends on the traceable record, the third About card becomes "Where it leads", each published number gets
+  a line saying what it means, and the post copy is reworded.
+
+### Review (2026-10-12)
+
+**The rerun reproduced 2026-10-06 exactly.** Every score, review count and example matched; only the timing moved
+(median 27.3 s). It used about 1.9 hours on the L4 (about $1.35). The VM is deleted and only the snapshot remains.
+
+**Where the 257 came from:**
+
+| | Lab findings | Medications | Conditions |
+|---|---|---|---|
+| Not in the note | 226 | 0 | 1 |
+| In the note, listed too often | 28 | 2 | 0 |
+
+The lab quotes are tests that no synthetic note mentions: Urinalysis, Sodium, Creatinine, BUN, Leukocyte Esterase. The
+generator writes no labs. Asked for lab findings on their own, the model fills in whole panels. Before the loop fix all
+three lists came from one call, and the total was 4.
+
+Nothing invented reaches the record: a quote that can't be found becomes a review item, never an entity. **The claim
+that every fact is linked to its words holds.** Medications and conditions had 1 absent quote in 2,714.
+
+**Gate:** `extraction_unlocated_gate`, 1%. The eval fails when more than 1% of medication and condition quotes are
+absent from their note. Lab findings are reported but not gated, because they have no gold. This runs with the eval,
+not in CI, because it needs the model.
+
+**Fixed along the way:** the review detail keeps 80 characters of a quote. My first count judged a long quote cut
+mid-word as "not in the note". It now drops the split word; a test pins this, and fails without the fix.
+
+**Real text, counts only:**
+- 2,306 quotes listed too often;
+- 750 not in the note: labs 438, conditions 290, medications 22;
+- 4.8% of medication and condition quotes are absent.
+
+Why can't be seen without reading the notes.
+
+**Open, Musa decides:**
+
+**1. The lab list invents tests on notes without labs, and nothing measures it.** Labs have no gold. Code assignment
+and the risk model read only medications and conditions; lab findings are only shown, on the dashboard and the demo.
+Yet the lab list costs one of the four model calls per note. Options:
+- (a) Tell the lab prompt to return an empty list when the note reports no tests, and measure it at the next GPU run.
+- (b) Drop the lab call until there is gold, which saves one model call per note.
+- (c) Leave it as it is.
+
+**Recommend (a) at the next GPU run.** It's one prompt line, the new split measures it, and the site keeps "lab
+findings".
+
+**2. The 4.8% absent quotes on real text.** Look at it when there is gold, or when you can read examples yourself.
+Claude can write a local script that prints them for you, without reading them itself.
+
 ## 2026-10-09: About us / How it works, after Tandem Health
 
 Musa asked to compare Tandem Health with Sihha, take inspiration from its site, and restructure ours:

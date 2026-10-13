@@ -298,17 +298,38 @@ def test_credentials_and_specialty_after_a_labelled_name_are_kept(deidentifier, 
     assert redacted.text.endswith(kept)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known gap: a value on the line after its label is not read. A bare "
-    "'Patient:' heading can be followed by narrative, so taking the next line "
-    "needs its own design.",
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("Patient Name:\nZzyrmqx Vlarnthorpe\n", ["Zzyrmqx", "Vlarnthorpe"]),
+        ("Attending Physician:\nVlarnthorpe, Zzyrmqx\n", ["Vlarnthorpe", "Zzyrmqx"]),
+        ("MRN:\n6088743\n", ["6088743"]),
+    ],
 )
-def test_labelled_name_on_the_next_line_is_redacted(deidentifier):
-    doc = Document("a", "Patient Name:\nZzyrmqx Vlarnthorpe\n", "text", datetime(2026, 8, 10))
-    redacted, _ = deidentifier.deidentify(doc)
-    assert "Zzyrmqx" not in redacted.text
-    assert "Vlarnthorpe" not in redacted.text
+def test_labelled_value_on_the_next_line_is_redacted(deidentifier, text, values):
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    for value in values:
+        assert value not in redacted.text
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        # "Patient:" also heads narrative, so its next line is never taken as a name.
+        ("Patient:\nWell appearing and in no distress.\n", "Well appearing and in no distress."),
+        # A line holding a field of its own is that field, not the label's value.
+        ("Patient Name:\nMRN: 6088743\n", "MRN:"),
+        # A blank line ends the header; what follows is not the value.
+        ("Patient Name:\n\nHospital course was uncomplicated.\n",
+         "Hospital course was uncomplicated."),
+        # Longer than a name or an identifier: prose, left alone.
+        ("Name:\nThe patient tolerated the procedure well and was discharged home.\n",
+         "The patient tolerated the procedure well and was discharged home."),
+    ],
+)
+def test_next_line_that_is_not_a_value_is_kept(deidentifier, text, kept):
+    redacted, _ = deidentifier.deidentify(Document("a", text, "text", datetime(2026, 8, 10)))
+    assert kept in redacted.text
 
 
 def test_titled_name_in_prose_is_redacted(deidentifier):

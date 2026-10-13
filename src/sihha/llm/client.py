@@ -40,10 +40,12 @@ from sihha.config import Settings
 T = TypeVar("T", bound=BaseModel)
 
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
-# GCP Cloud Run -- the single approved host for DUA-governed data, chosen so
-# there is exactly one place clinical text can be sent (implementation plan,
-# step 1). A custom domain in front of it would need adding here deliberately.
-_SELF_HOSTED_SUFFIXES = (".run.app",)
+# GCP Cloud Run -- the single approved remote host for DUA-governed data, chosen
+# so there is exactly one place clinical text can be sent (implementation plan,
+# step 1). The suffix alone is not enough: every Cloud Run service has it, so
+# the host must also be the one named in `Settings.cloud_run_host`. A custom
+# domain in front of it would need adding here deliberately.
+_CLOUD_RUN_SUFFIX = ".run.app"
 
 # Transient failures worth retrying: rate limiting, and the 5xx a scaled-to-zero
 # Cloud Run service returns while it is still loading the model.
@@ -100,7 +102,8 @@ class JSONCompleter(Protocol):
 def check_endpoint(settings: Settings) -> str:
     """Return the endpoint if this data source's text may be sent to it.
 
-    Allowed: loopback, or a Cloud Run service over https. Anything else is
+    Allowed: loopback, or your own Cloud Run service (`Settings.cloud_run_host`)
+    over https. Anything else is
     allowed only for synthetic data with third-party APIs explicitly enabled
     (`Settings.allows_external_inference`), since synthetic text carries no
     agreement to breach.
@@ -118,7 +121,12 @@ def check_endpoint(settings: Settings) -> str:
         return endpoint
     if host in _LOOPBACK_HOSTS:
         return endpoint
-    if host.endswith(_SELF_HOSTED_SUFFIXES):
+    if host.endswith(_CLOUD_RUN_SUFFIX):
+        if host != (settings.cloud_run_host or "").lower():
+            raise EndpointNotAllowedError(
+                f"{host!r} is not the configured Cloud Run host; set SIHHA_CLOUD_RUN_HOST "
+                "to your own service's host to allow it"
+            )
         # Clinical text crosses the network here, so it must be encrypted in
         # transit (FR-13).
         if parsed.scheme != "https":

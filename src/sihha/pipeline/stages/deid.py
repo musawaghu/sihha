@@ -195,6 +195,14 @@ _NOT_A_NAME = frozenset(
 # evidence, stronger than a statistical model's guess about the value.
 _FIELD_LABEL_SCORE = 0.85
 
+# A label with nothing after it ("Patient Name:" and the name on the line
+# below) takes the next line as its value -- but only a short line that is not
+# a field of its own, so a heading followed by prose keeps the prose.
+# "Patient:" is left out entirely: it also heads narrative sections, where the
+# next line is about the patient rather than their name.
+_NEXT_LINE_MAX_CHARS = 60
+_HEADING_LABELS = frozenset({"patient"})
+
 # Names following a clinical title, in running prose rather than a header --
 # "Results were reviewed by Dr. Emeka Villanueva."
 #
@@ -480,31 +488,39 @@ class Deidentifier:
 
         Scans line by line. A line of the form "<label>: <value>" where the
         label is a known PHI field yields the value as PHI, whether or not any
-        recogniser matched it.
+        recogniser matched it. A label with no value takes a short next line
+        instead (`_NEXT_LINE_MAX_CHARS`).
         """
         spans: list[PHISpan] = []
+        lines = text.splitlines(keepends=True)
         offset = 0
 
-        for line in text.splitlines(keepends=True):
+        def add(line_offset: int, line: str, bounds: tuple[int, int], category: PHICategory):
+            start, end = bounds
+            spans.append(
+                PHISpan(
+                    span=Span(line_offset + start, line_offset + end, line[start:end]),
+                    category=category,
+                    confidence=_FIELD_LABEL_SCORE,
+                )
+            )
+
+        for i, line in enumerate(lines):
             separator = line.find(":")
             if separator > 0:
                 label = line[:separator].strip().lower()
                 category = _FIELD_LABELS.get(label)
                 if category is not None:
-                    bounds = self._field_value_bounds(line, separator, category)
+                    bounds = self._field_value_bounds(line, separator + 1, category)
                     if bounds is not None:
-                        start, end = bounds
-                        spans.append(
-                            PHISpan(
-                                span=Span(
-                                    start=offset + start,
-                                    end=offset + end,
-                                    text=line[start:end],
-                                ),
-                                category=category,
-                                confidence=_FIELD_LABEL_SCORE,
-                            )
-                        )
+                        add(offset, line, bounds, category)
+                    elif label not in _HEADING_LABELS and i + 1 < len(lines):
+                        # Nothing after the label: the value may be on the next line.
+                        following = lines[i + 1]
+                        if ":" not in following and len(following.strip()) <= _NEXT_LINE_MAX_CHARS:
+                            bounds = self._field_value_bounds(following, 0, category)
+                            if bounds is not None:
+                                add(offset + len(line), following, bounds, category)
             offset += len(line)
 
         return spans
@@ -540,10 +556,9 @@ class Deidentifier:
 
     @staticmethod
     def _field_value_bounds(
-        line: str, separator: int, category: PHICategory
+        line: str, start: int, category: PHICategory
     ) -> tuple[int, int] | None:
-        """Bounds of the value portion of a labelled line."""
-        start = separator + 1
+        """Bounds of the value in `line`, which begins at `start`."""
         end = len(line)
 
         if category in _COMMA_TERMINATED:

@@ -255,7 +255,7 @@ data (n2c2, i2b2) is the real test, and it's waiting on access.
   what may go to a model and what may leave the machine.
 - **`SIHHA_DEID_SALT`** seeds the fakes. The default is public, so non-synthetic data refuses to run without one.
 - **`SIHHA_LLM_ENDPOINT`** is where the model is. It has no default, and `check_endpoint()` limits it to localhost
-  or Cloud Run.
+  or the one Cloud Run host named in `SIHHA_CLOUD_RUN_HOST`.
 
 ## Every Python file
 

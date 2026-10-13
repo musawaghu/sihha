@@ -92,6 +92,11 @@ pip install -e ".[dev]"
 pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.7.1/en_core_web_lg-3.7.1-py3-none-any.whl
 ```
 
+`uv.lock` pins every package to the versions the tests last passed on. `uv sync --extra dev`
+installs exactly those (then add the spaCy model with `uv pip install <the URL above>`); after
+changing a dependency in `pyproject.toml`, run `uv lock` and commit the result. CI
+(`.github/workflows/tests.yml`) runs the tests from the lock on every pull request.
+
 Code assignment needs a local index built from two free downloads — the CMS
 ICD-10-CM "Code Descriptions in Tabular Order" zip and NLM's RxNorm "Current
 Prescribable Content" (no UMLS licence). Unzip `icd10cm_order_<year>.txt` and

@@ -25,6 +25,9 @@ Reported separately, because they are different failures:
 * **retriever recall@5** - was the right code among the candidates the model
                            chose from. Low recall means fix retrieval; high
                            recall with low code accuracy means fix selection.
+* **unlocated quotes**   - quotes that found no place in the note, split into
+                           ones the note does contain but the model listed
+                           more often than they occur, and ones not in it.
 
 Synthetic scores are self-graded -- the generator and this pipeline share an
 author. n2c2 2018 (medications) and i2b2 2010 (conditions) are the gate.
@@ -33,7 +36,9 @@ author. n2c2 2018 (medications) and i2b2 2010 (conditions) are the gate.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
+import re
 import statistics
 import sys
 from collections import Counter
@@ -46,15 +51,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from sihha.coding.assign import CodeAssigner  # noqa: E402
 from sihha.coding.lookup import ICD10CM, RXNORM, CodeIndex  # noqa: E402
 from sihha.config import get_settings  # noqa: E402
-from sihha.domain import ClinicalEntity, Document, EntityType, PHISpan  # noqa: E402
+from sihha.domain import (  # noqa: E402
+    ClinicalEntity,
+    Document,
+    EntityType,
+    PHISpan,
+    ReviewItem,
+    ReviewReason,
+)
 from sihha.llm.client import MedGemmaClient  # noqa: E402
 from sihha.pipeline.stages.deid import Deidentifier  # noqa: E402
-from sihha.pipeline.stages.extract import Extractor  # noqa: E402
+from sihha.pipeline.stages.extract import Extractor, locate  # noqa: E402
 
 # Only these types have gold annotations in the synthetic corpus. Lab findings
 # have no public gold source yet, so they are counted, not scored.
 GATED = (EntityType.MEDICATION, EntityType.CONDITION)
 _VOCABULARY = {EntityType.MEDICATION: RXNORM, EntityType.CONDITION: ICD10CM}
+
+# How extract.py words an unlocated quote's review item:
+# "<entity type> quote not found in note: '<the quote, up to 80 characters>'".
+_UNLOCATED_DETAIL = re.compile(r"^(\w+) quote not found in note: (.+)$", re.DOTALL)
+_DETAIL_QUOTE_CHARS = 80
 
 
 @dataclass
@@ -182,6 +199,64 @@ def score_document(
                 score.examples_spurious.append(repr(spurious.entity.span.text))
 
 
+@dataclass
+class Unlocated:
+    """Quotes that found no place in their note, counted per list and by kind."""
+
+    # The note contains the quote, but the model listed it more often than it
+    # occurs, so earlier mentions had already claimed every occurrence.
+    in_note: Counter[str] = field(default_factory=Counter)
+    # The note does not contain the quote at all.
+    not_in_note: Counter[str] = field(default_factory=Counter)
+    examples_not_in_note: list[str] = field(default_factory=list)
+
+
+def unlocated_quote(detail: str) -> tuple[str, str]:
+    """The entity type and quote in an unlocated-span review item's detail."""
+    match = _UNLOCATED_DETAIL.match(detail)
+    if match is None:
+        raise ValueError(f"not an unlocated-span detail: {detail!r}")
+    return match.group(1), ast.literal_eval(match.group(2))
+
+
+def count_unlocated(text: str, items: list[ReviewItem], unlocated: Unlocated) -> None:
+    """Add one document's unlocated quotes to `unlocated`, split by kind.
+
+    `text` is the text the model read. A quote `locate` finds there once
+    nothing is claimed failed only because every occurrence was taken. The
+    detail keeps a quote's first 80 characters, so a long one is judged by
+    its start, less the word the cut may have split.
+    """
+    for item in items:
+        if item.reason is not ReviewReason.UNLOCATED_SPAN:
+            continue
+        entity_type, quote = unlocated_quote(item.detail)
+        if len(quote) >= _DETAIL_QUOTE_CHARS and " " in quote.strip():
+            quote = quote.strip().rsplit(maxsplit=1)[0]
+        if locate(text, quote, 0, set()) is not None:
+            unlocated.in_note[entity_type] += 1
+        else:
+            unlocated.not_in_note[entity_type] += 1
+            if len(unlocated.examples_not_in_note) < 10:
+                unlocated.examples_not_in_note.append(f"{quote!r} ({entity_type})")
+
+
+def gated_absent_quotes(
+    scores: dict[EntityType, TypeScore], unlocated: Unlocated
+) -> tuple[int, int]:
+    """Medication and condition quotes not in their note, and all quotes in those lists.
+
+    Lab findings are left out: they have no gold, and on synthetic notes, which
+    report no labs, the model invents whole test panels (2026-10-12 run).
+    """
+    absent = sum(unlocated.not_in_note[t.value] for t in GATED)
+    quotes = sum(
+        scores[t].predicted + unlocated.in_note[t.value] + unlocated.not_in_note[t.value]
+        for t in GATED
+    )
+    return absent, quotes
+
+
 def report(scores: dict[EntityType, TypeScore], gate: float) -> bool:
     header = (
         f"{'Type':<12}{'Gold':>6}{'Pred':>6}{'Match':>7}{'P':>7}{'R':>7}{'F1':>7}"
@@ -243,6 +318,7 @@ def main() -> int:
 
     scores = {t: TypeScore() for t in GATED}
     reviews: Counter[str] = Counter()
+    unlocated = Unlocated()
     lab_findings = 0
     seconds: list[float] = []
 
@@ -266,6 +342,7 @@ def main() -> int:
             predicted = to_original(result.entities, redacted.phi_spans, surrogate_map)
             score_document(record["gold_entities"], predicted, scores, index)
             reviews.update(item.reason.value for item in result.review_items)
+            count_unlocated(result.text, result.review_items, unlocated)
             lab_findings += sum(e.entity_type is EntityType.LAB_FINDING for e in result.entities)
             print(f"  {record['document_id']}  {seconds[-1]:.1f}s", file=sys.stderr)
 
@@ -278,11 +355,30 @@ def main() -> int:
         print(f"Seconds per doc:  median {statistics.median(ordered):.1f}, p95 {p95:.1f}")
     print(f"Lab findings:     {lab_findings} (no gold; not scored)")
     print(f"Review items:     {dict(reviews) or 'none'}")
+    in_note, not_in_note = unlocated.in_note, unlocated.not_in_note
+    print(f"Unlocated quotes: {in_note.total() + not_in_note.total()}")
+    print(f"  in the note, listed more often than it occurs: {in_note.total()} {dict(in_note)}")
+    print(f"  not in the note: {not_in_note.total()} {dict(not_in_note)}")
+    for example in unlocated.examples_not_in_note:
+        print(f"    {example}")
+    absent, quotes = gated_absent_quotes(scores, unlocated)
+    absent_rate = absent / quotes if quotes else 0.0
+    traced = absent_rate <= settings.extraction_unlocated_gate
+    print(
+        f"  medication and condition quotes not in the note: {absent} of {quotes} "
+        f"({absent_rate:.2%}; gate {settings.extraction_unlocated_gate:.0%})"
+    )
     print(f"De-identified:    {'no (--no-deid)' if deidentifier is None else 'yes'}")
     print("\nNOTE: synthetic F1 is a development signal. n2c2 2018 and i2b2 2010 are the gate.")
 
+    if not traced:
+        print(
+            f"\nFAIL: more than {settings.extraction_unlocated_gate:.0%} of medication and "
+            "condition quotes are not in their note."
+        )
     if not passed:
         print(f"\nFAIL: extraction F1 below the {settings.extraction_f1_gate} gate.")
+    if not (passed and traced):
         return 1
     print(f"\nPASS: extraction F1 meets the {settings.extraction_f1_gate} gate.")
     return 0

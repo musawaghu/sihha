@@ -44,6 +44,7 @@ def _client(handler, **overrides) -> MedGemmaClient:
 # --- Where text may go -----------------------------------------------------
 
 RESTRICTED = [DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI, DataSource.CLIENT]
+OUR_CLOUD_RUN = "medgemma-abc123-uc.a.run.app"
 
 
 @pytest.mark.parametrize("source", RESTRICTED)
@@ -52,11 +53,38 @@ RESTRICTED = [DataSource.MIMIC, DataSource.N2C2, DataSource.OPENI, DataSource.CL
     [
         "http://localhost:11434/v1",
         "http://127.0.0.1:8000/v1",
-        "https://medgemma-abc123-uc.a.run.app/v1",
+        f"https://{OUR_CLOUD_RUN}/v1",
     ],
 )
 def test_self_hosted_endpoints_accept_restricted_data(source, endpoint):
-    assert check_endpoint(_settings(data_source=source, llm_endpoint=endpoint)) == endpoint
+    settings = _settings(data_source=source, llm_endpoint=endpoint, cloud_run_host=OUR_CLOUD_RUN)
+    assert check_endpoint(settings) == endpoint
+
+
+@pytest.mark.parametrize("source", RESTRICTED)
+@pytest.mark.parametrize("configured", [None, "someone-else-xyz.a.run.app"])
+def test_cloud_run_is_refused_unless_it_is_the_configured_host(source, configured):
+    """Every Cloud Run service shares run.app, so the suffix alone proves nothing."""
+    settings = _settings(
+        data_source=source, llm_endpoint=f"https://{OUR_CLOUD_RUN}/v1", cloud_run_host=configured
+    )
+    with pytest.raises(EndpointNotAllowedError, match="SIHHA_CLOUD_RUN_HOST"):
+        check_endpoint(settings)
+
+
+def test_configured_host_is_matched_case_insensitively():
+    endpoint = f"https://{OUR_CLOUD_RUN}/v1"
+    settings = _settings(llm_endpoint=endpoint, cloud_run_host=OUR_CLOUD_RUN.upper())
+    assert check_endpoint(settings) == endpoint
+
+
+def test_cloud_run_host_setting_cannot_allow_a_third_party():
+    """The setting narrows Cloud Run; it is not a general allowlist."""
+    settings = _settings(
+        llm_endpoint="https://api.openai.com/v1", cloud_run_host="api.openai.com"
+    )
+    with pytest.raises(EndpointNotAllowedError):
+        check_endpoint(settings)
 
 
 @pytest.mark.parametrize("source", RESTRICTED)
@@ -88,8 +116,9 @@ def test_opt_in_flag_cannot_open_third_party_endpoints_for_restricted_data(sourc
 
 def test_cloud_run_over_plain_http_is_refused():
     """Clinical text crossing the network must be encrypted in transit (FR-13)."""
+    settings = _settings(llm_endpoint=f"http://{OUR_CLOUD_RUN}/v1", cloud_run_host=OUR_CLOUD_RUN)
     with pytest.raises(EndpointNotAllowedError, match="https"):
-        check_endpoint(_settings(llm_endpoint="http://medgemma-abc.a.run.app/v1"))
+        check_endpoint(settings)
 
 
 def test_missing_endpoint_is_refused():
