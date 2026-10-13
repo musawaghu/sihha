@@ -16,7 +16,9 @@ permissions:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moves to Ubuntu 26 from 2026-10-19, and the de-ID
+    # stack is pinned to what its figures were measured on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       # The model every published de-ID figure was measured with (README, Setup).
