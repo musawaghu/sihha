@@ -7,7 +7,16 @@ while doing so.
 
 from __future__ import annotations
 
-from eval.extraction_eval import Predicted, TypeScore, gold_code, score_document, to_original
+from eval.extraction_eval import (
+    Predicted,
+    TypeScore,
+    Unlocated,
+    count_unlocated,
+    gold_code,
+    score_document,
+    to_original,
+    unlocated_quote,
+)
 from sihha.domain import (
     AssertionStatus,
     ClinicalEntity,
@@ -16,6 +25,7 @@ from sihha.domain import (
     PHISpan,
     Span,
 )
+from sihha.pipeline.stages.extract import ConditionMention, _ground
 
 
 def _entity(start, text, entity_type=EntityType.CONDITION, assertion=AssertionStatus.PRESENT,
@@ -110,3 +120,28 @@ def test_unmappable_prediction_counts_as_spurious():
     s = scores[EntityType.CONDITION]
     assert (s.predicted, s.matched) == (1, 0)
     assert s.examples_spurious == ["'Omar'"]
+
+
+# --- Unlocated quotes ----------------------------------------------------------
+
+
+def _mentions(*quotes):
+    return [
+        ConditionMention(quote=q, name=q, assertion=AssertionStatus.PRESENT) for q in quotes
+    ]
+
+
+def test_the_quote_reads_back_out_of_the_extractors_review_detail():
+    """The eval parses extract.py's wording, so the two must not drift apart."""
+    _, review = _ground("CHF noted.", EntityType.CONDITION, _mentions("patient's \"sepsis\""))
+    assert unlocated_quote(review[0].detail) == ("condition", "patient's \"sepsis\"")
+
+
+def test_unlocated_quotes_split_into_surplus_repeats_and_absent_ones():
+    text = "CHF noted. Echo shows reduced EF."
+    _, review = _ground(text, EntityType.CONDITION, _mentions("CHF", "CHF", "sepsis"))
+    unlocated = Unlocated()
+    count_unlocated(text, review, unlocated)
+    assert unlocated.in_note == {"condition": 1}  # the second "CHF": the note has one
+    assert unlocated.not_in_note == {"condition": 1}
+    assert unlocated.examples_not_in_note == ["'sepsis' (condition)"]
