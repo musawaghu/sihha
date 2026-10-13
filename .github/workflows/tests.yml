@@ -1,0 +1,54 @@
+# Runs the Python test suite on every pull request and every push to main.
+#
+# The tests need no model server and nothing from data/. The de-identification
+# tests do load spaCy's en_core_web_lg, which is not on PyPI, so its wheel is
+# downloaded once and cached. Actions are pinned to commit SHAs, and uv to the
+# version that wrote uv.lock.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The model every published de-ID figure was measured with (README, Setup).
+      SPACY_MODEL: en_core_web_lg-3.7.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7  # v10.2.0
+        with:
+          version: "0.12.20"
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install the locked dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Cache the spaCy model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/spacy-model
+          key: ${{ env.SPACY_MODEL }}
+
+      - name: Install the spaCy model
+        run: |
+          wheel=~/spacy-model/$SPACY_MODEL-py3-none-any.whl
+          if [ ! -f "$wheel" ]; then
+            mkdir -p ~/spacy-model
+            curl -fsSL -o "$wheel" \
+              "https://github.com/explosion/spacy-models/releases/download/$SPACY_MODEL/$SPACY_MODEL-py3-none-any.whl"
+          fi
+          uv pip install "$wheel"
+
+      # --no-sync: a sync would remove the model, which uv.lock does not list.
+      - name: Run the tests
+        run: uv run --no-sync pytest -q
