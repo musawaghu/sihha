@@ -165,9 +165,15 @@ medical history is a condition, and so is one that was ruled out.
   name: the full clinical term, with abbreviations expanded \
 (CHF -> congestive heart failure, AKI -> acute kidney injury).
 """,
+    # Asked for lab findings on their own, the model filled in whole panels
+    # (a urinalysis, a basic metabolic panel) for notes that report no tests:
+    # 226 invented quotes on 200 synthetic notes, 2026-10-12. Saying an empty
+    # list is a valid answer is the fix.
     "lab_findings": """\
-lab_findings: every lab result and imaging finding. A diagnosis is never a lab \
-finding, even when a test is what ruled it out.
+lab_findings: every lab result and imaging finding the note reports. A \
+diagnosis is never a lab finding, even when a test is what ruled it out. Many \
+notes report no tests at all: then return an empty list. Never list a test \
+the note does not name.
   quote: exactly as written in the note.
   name: the test or finding.
   value: the result as written, or null.
