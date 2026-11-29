@@ -72,6 +72,10 @@ built ahead of a design partner, not because these datasets require it.
 
 ### Licensing and commercial use
 
+**This repository's code is MIT-licensed** (see [LICENSE](LICENSE)). That covers the code
+only. The datasets and the MedGemma model below keep their own terms, and
+`frontend/public/cohort.json` holds UCI Diabetes 130 records under CC BY 4.0.
+
 Sihha stays academic until a lawyer reviews every licence below. What is known:
 
 - **Usable commercially:** MedGemma (Google's Health AI Developer Foundations
