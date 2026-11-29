@@ -15,8 +15,8 @@ and skipped rather than stopping the batch.
 
 Where this fits: the start of a batch run. Each input goes through
 `pipeline/stages/ingest.py`, then `pipeline/run.py` (de-identify, extract,
-code). The output JSONL is what `export_demo_data.py`, `publish_results.py`
-and `eval/sepsis_br_check.py` read.
+code). The output JSONL is what `export_demo_data.py` and
+`eval/sepsis_br_check.py` read.
 """
 
 from __future__ import annotations

@@ -20,8 +20,7 @@ results JSONL from `run_pipeline.py`, trains and scores the risk model with
 `sihha/ml/readmission.py`, and writes three files to `frontend/public/`:
 `preview.json` (the landing page's example note) and `cohort.json` (the risk
 cohort), which `Landing.jsx` fetches, plus `demo.json`, the full bundle, which
-is gitignored and kept for local checks. `build_bundle()` is shared with
-`publish_results.py`, which sends the same bundle to the private dashboard.
+is gitignored and kept for local checks: the unlinked dashboard reads it.
 """
 
 from __future__ import annotations
@@ -193,11 +192,7 @@ def preview(document: dict, characters: int) -> dict:
 def build_bundle(
     documents: list[dict], data: Path, *, corpus: str, model: str, seed: int, examples: int
 ) -> dict:
-    """The dashboard's bundle: processed documents beside the scored risk cohort.
-
-    Shared with scripts/publish_results.py, which sends the same bundle to the
-    private dashboard; this script writes it locally for the public pages.
-    """
+    """The dashboard's bundle: processed documents beside the scored risk cohort."""
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         # The dashboard footer states what produced the page: this system is

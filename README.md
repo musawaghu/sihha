@@ -139,43 +139,6 @@ rules-based at 72 ms/doc; an SLM pass is orders of magnitude slower. For a batch
 architecture throughput is the operative number, and cold start is excluded since it
 amortises across a run.
 
-### Private review dashboard
-
-"Log in" on the site leads to the review dashboard. It shows published result sets, and
-only to invited users. Sign-in and storage are Supabase. The gate is on Supabase's side:
-the `results` bucket is private, and its policy answers only a signed-in user.
-
-One-time setup, in the Supabase dashboard:
-
-1. Create a project in a US region.
-2. **Authentication → Sign In / Providers:** turn **off** "Allow new users to sign up", keep
-   Email enabled. **Authentication → Users:** invite yourself and set a password from the
-   email.
-3. **Storage:** create a **private** bucket named `results`. Then, in the SQL editor:
-
-   ```sql
-   create policy "signed-in users read results"
-   on storage.objects for select to authenticated
-   using (bucket_id = 'results');
-   ```
-
-4. **Project Settings → API:** put the URL and the anon key in `frontend/.env` as
-   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and in the Vercel project's environment
-   for Git builds. Put the URL and the **service-role** key in the root `.env` as
-   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. That key bypasses the policy, so it
-   never goes in `frontend/`, Vercel or git.
-
-Then publish a result set and open the dashboard:
-
-```bash
-python scripts/publish_results.py --results data/results/demo.jsonl --name synthetic
-python scripts/publish_results.py --results data/results/sepsis_br.jsonl
-```
-
-`publish_results.py` uploads only synthetic and `sepsis_br` results, by the stamp
-`run_pipeline.py` writes on every record. n2c2, Indiana, MIMIC and client data may not be
-stored with a third party, and are refused before anything is sent.
-
 ## Access prerequisites
 
 Only the n2c2 request has a queue (days to weeks), so send it first.

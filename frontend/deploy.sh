@@ -28,10 +28,10 @@ cd "$HERE"
 
 npm run build
 
-# The dashboard reads its result sets from the private Supabase bucket, behind
-# sign-in, never from this site. A local demo.json left in public/ must not
-# ship. The landing page's own example lives in preview.json and the scored
-# admissions in cohort.json; both stay.
+# demo.json, which the unlinked dashboard reads, is generated locally and never
+# committed (see .gitignore), so a Git build doesn't have it. Leave it out here
+# too, so a local deploy matches. The landing page's own example lives in
+# preview.json and the scored admissions in cohort.json; both stay.
 rm -f dist/demo.json
 
 rm -rf "$STAGE"
