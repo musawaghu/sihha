@@ -1,5 +1,35 @@
 # Todo
 
+## 2026-11-28: wind down (Musa: "I am not taking this into a startup")
+
+Sihha stays as a project built in free time. Musa chose each item below on 2026-11-28.
+
+- [x] **GCP:** delete the snapshot `sihha-medgemma-py311` (the only billable resource, about $1/month), then detach
+  billing from `sihha-dev-13174`. Verified: no snapshots, disks, VMs, buckets, images or services left;
+  `billingEnabled: false`. The project shell stays, with its GPU quota.
+- [x] **Discovery tracker:** the artifact with notes on 10 contacts is deleted.
+- [x] **Revert PR #31**, so `main` matches the published numbers.
+- [x] **Remove sign-in:** Supabase client, login page, results bucket reader, `publish_results.py` and its tests. The
+  dashboard goes back to reading the local `demo.json`, exactly as before the login PR.
+- [x] **Site:** no waitlist, Log in or "Early access"; worded as a finished personal project.
+- [x] **Docs:** finished status in the README, PRD and implementation plan.
+
+**Left for Musa** (his accounts; Claude can't sign in):
+- Vercel: delete the now-unused `VITE_WAITLIST_ENDPOINT` environment variable.
+- Formspree: delete the form, or the account.
+- The launch video and `marketing/launch-video/share-copy.txt` still say "Join the waitlist". They're kept as made.
+
+### Review (2026-11-28)
+
+- **Tests:** 293 pass. The 14 removed were `publish_results.py`'s own. `npm run build` passes.
+- **Site, rendered headless at 1280 and 390 px:** About us, How it works and the old `#/waitlist` and `#register`
+  links (now home) all render, with no console or network errors and no horizontal scroll on the public pages.
+  Nothing on them mentions a waitlist, early access or Log in.
+- **Not changed:** the dashboard at `#/app` scrolls sideways at phone width. It always has: it's a desktop review
+  tool, unlinked, and it shows data only under `npm run dev`, since `demo.json` is never committed.
+- **Historical docs left as written:** the council reviews, the PRD's business sections and the older todo
+  entries below describe what was planned at the time.
+
 ## 2026-10-12: the council's code day and site wording
 
 Musa adopted the council plan in `docs/council-review-2026-10-11.md` and is messaging people himself. These are the
@@ -66,6 +96,10 @@ Yet the lab list costs one of the four model calls per note. Options:
 
 **Recommend (a) at the next GPU run.** It's one prompt line, the new split measures it, and the site keeps "lab
 findings".
+
+**Decided 2026-10-13: (a).** It was merged unmeasured as PR #31 on 2026-11-01, then **reverted on 2026-11-28** at
+wind-down, because the GPU run that would measure it won't happen. The change is one prompt line in `extract.py`
+(see the revert commit) if anyone picks this up.
 
 **2. The 4.8% absent quotes on real text.** Look at it when there is gold, or when you can read examples yourself.
 Claude can write a local script that prints them for you, without reading them itself.

@@ -20,14 +20,20 @@ Per document:
 **Two models, never overlapping.** MedGemma reads text; the risk model reads coded
 features. That separation is what makes the prediction explainable.
 
-MedGemma is self-hosted on an NVIDIA L4 GPU in our own GCP project. Today that is a
-Compute Engine VM; Cloud Run GPU is the intended home once quota is granted (see
-[Model runtime](#model-runtime)). Nothing is sent to a third-party inference API — the
-data-handling note below is the reason.
+MedGemma ran self-hosted on an NVIDIA L4 GPU in my own GCP project, on a Compute Engine
+VM (see [Model runtime](#model-runtime)). Nothing was sent to a third-party inference API —
+the data-handling note below is the reason.
 
-**Status: early access, not for clinical decisions.** Built and evaluated on research-licensed datasets.
-Commercial use waits until a lawyer has reviewed their licences — see
-[Licensing](#licensing-and-commercial-use).
+**Status: finished personal project, not maintained.** Built in my free time from August to
+November 2026, and not for clinical decisions.
+- The published numbers (200 synthetic notes: de-identification recall 1.000, medication F1
+  0.964, condition F1 0.770; readmission AUROC 0.671) match the code on `main`. The last
+  prompt change, PR #31, was never measured, so it was reverted.
+- The GPU VM and its snapshot were deleted on 2026-11-28, and billing is detached from the GCP
+  project. Rerunning the model means building a new VM from
+  [docs/implementation-plan.md](docs/implementation-plan.md).
+- Built and evaluated on research-licensed datasets. Any commercial use would need a lawyer's
+  review of their licences — see [Licensing](#licensing-and-commercial-use).
 
 ## Data handling — read before running anything
 
@@ -122,9 +128,9 @@ processing on your own cloud account.
 
 **Today that L4 is a Compute Engine VM, not Cloud Run**, because Cloud Run GPU quota was
 refused on a new project — see `docs/implementation-plan.md` for the quota story and the
-exact commands. About $0.71/hour, billed whenever the VM is running. Between runs the VM is
-deleted and kept only as the snapshot `sihha-medgemma-py311`; the plan shows how to restore
-it, in whichever zone has an L4 free. Ollama binds to loopback and an SSH tunnel keeps it there:
+exact commands. About $0.71/hour, billed whenever the VM is running. Between runs the VM was
+deleted and kept only as the snapshot `sihha-medgemma-py311`. **That snapshot was deleted on
+2026-11-28**, so a new run starts from a fresh VM, following the plan's setup steps. Ollama binds to loopback and an SSH tunnel keeps it there:
 
 ```bash
 gcloud compute ssh sihha-medgemma-vm --zone <zone> -- -N -L 11434:localhost:11434  # keep running

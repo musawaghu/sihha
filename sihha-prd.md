@@ -1,8 +1,9 @@
 # Product Requirements Document: Sihha
 
 **Document owner:** Musa
-**Status:** Draft v1.1 — academic phase
-**Last updated:** October 2026
+**Status:** Closed — Sihha is a finished personal project (August–November 2026), not a company.
+This document is kept as the record of what was planned; nothing in it is in progress.
+**Last updated:** November 2026
 
 ---
 
