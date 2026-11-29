@@ -4,12 +4,11 @@ import Cohort from "./Cohort.jsx";
 import { codeLabel, entityName } from "./entity.js";
 import NoteView from "./NoteView.jsx";
 import { useJson } from "./useJson.js";
-import WaitlistForm from "./WaitlistForm.jsx";
 
 /**
- * The public site: About us (the home page), How it works and the waitlist,
- * sharing one nav and one footer. `page` is "about", "how" or "waitlist";
- * App.jsx picks it from the URL.
+ * The public site: About us (the home page) and How it works, sharing one nav
+ * and one footer. `page` is "about" or "how"; App.jsx picks it from the URL.
+ * Sihha is a finished personal project, so there is no waitlist or sign-in.
  *
  * About us says what problem Sihha solves and how, in plain words. How it
  * works explains the product twice over — once plainly and once in the terms
@@ -129,8 +128,7 @@ export default function Landing({ page }) {
 
   return (
     <div className="app landing">
-      {/* Design.md's public nav: brand left, the two pages centred as tabs,
-          account and the one call to action right. */}
+      {/* Design.md's public nav: brand left, the two pages centred as tabs. */}
       <nav className="nav">
         {/* The logo mark, then the wordmark, as one link home. alt is empty
             because the name follows it in text. */}
@@ -152,25 +150,12 @@ export default function Landing({ page }) {
             How it works
           </NavTab>
         </div>
-        <div className="nav-cta">
-          {/* Sign-in is on hold, so the control says so instead of leading
-              to a page that can't let anyone in. */}
-          <span className="nav-soon">
-            <button type="button" className="nav-item" disabled>
-              Log in
-            </button>
-            <span className="badge neutral">Coming soon</span>
-          </span>
-          <a className="button-primary" href="#/waitlist">
-            Join the waitlist
-          </a>
-        </div>
       </nav>
 
       {page === "about" && (
         <>
           <header className="hero">
-            <p className="caption">Early access · not for clinical decisions</p>
+            <p className="caption">A personal project · not for clinical decisions</p>
             <h1>Clinical notes, turned into data you can compute on.</h1>
             <p className="hero-lede">
               The most useful facts in a hospital — what a patient was taking,
@@ -186,10 +171,7 @@ export default function Landing({ page }) {
               model; no clinical text is sent to a third-party inference API.
             </p>
             <div className="hero-actions">
-              <a className="button-primary" href="#/waitlist">
-                Join the waitlist
-              </a>
-              <a className="button-secondary" href="#/how-it-works">
+              <a className="button-primary" href="#/how-it-works">
                 See how it works
               </a>
             </div>
@@ -232,22 +214,22 @@ export default function Landing({ page }) {
 
           <section id="who" className="section">
             <div className="section-head">
-              <h2>Who it's for</h2>
+              <h2>Who it was built for</h2>
               <p>
-                Sihha is for the teams that work after the note is written:
-                clinical analytics, care management and health information
-                management. It doesn't listen to consultations or write notes; it
-                reads the ones that already exist.
+                Sihha was designed for the teams that work after the note is
+                written: clinical analytics, care management and health
+                information management. It doesn't listen to consultations or
+                write notes; it reads the ones that already exist.
               </p>
               <p>
-                It is in early access and not for clinical decisions. Every
-                accuracy number, including the one that misses its target, is on{" "}
+                It is a personal project, built in my free time from August to
+                November 2026 and no longer in development. It is not for
+                clinical decisions. Every accuracy number, including the one
+                that misses its target, is on{" "}
                 <a href="#/how-it-works">How it works</a>.
               </p>
             </div>
           </section>
-
-          <WaitlistBand />
         </>
       )}
 
@@ -416,8 +398,8 @@ export default function Landing({ page }) {
               <li>
                 <strong>These scores are self-graded.</strong> They are measured
                 on synthetic notes written by a generator built alongside the
-                pipeline. The real test is human-annotated data — n2c2 and i2b2 —
-                which is pending access.
+                pipeline. The real test would be human-annotated data, such as
+                n2c2 and i2b2, which this project never got access to.
               </li>
               <li>
                 <strong>Condition extraction is not good enough yet.</strong> It
@@ -429,38 +411,21 @@ export default function Landing({ page }) {
                 <strong>No identifiable patient data has touched this.</strong>{" "}
                 The only real notes it has read are 200 openly licensed,
                 already-anonymised discharge summaries, processed on hardware
-                under my control. Nothing here claims HIPAA compliance; that comes
-                with a design partner and a signed agreement, not before.
+                under my control. Nothing here claims HIPAA compliance, which
+                would need a signed agreement with a hospital.
               </li>
             </ul>
           </section>
-
-          <WaitlistBand />
         </>
-      )}
-
-      {page === "waitlist" && (
-        <section id="register" className="section register">
-          <div className="section-head">
-            <h2>Join the waitlist</h2>
-            <p>
-              If you work in clinical analytics, care management or health
-              information management, I would like twenty minutes to hear how
-              discharge documentation and readmission flags actually work where
-              you are — and where they hurt. There is nothing to buy.
-            </p>
-          </div>
-          <WaitlistForm />
-        </section>
       )}
 
       <footer>
         <div className="footer-inner">
           <p>
-            Sihha is in early access, built and evaluated on synthetic and openly
-            licensed data. The model runs on hardware under my control, because
-            the agreements governing clinical text do not permit sending it to
-            someone else's API.
+            Sihha is a personal project, built and evaluated on synthetic and
+            openly licensed data. The model ran on a rented GPU under my
+            control, because the agreements governing clinical text do not
+            permit sending it to someone else's API.
           </p>
           {preview?.provenance && (
             <div className="provenance-list">
@@ -505,25 +470,5 @@ function Points({ items }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The closing call to action at the end of About us and How it works. */
-function WaitlistBand() {
-  return (
-    <section className="section">
-      <div className="cta-band">
-        <div>
-          <h2>Hear when Sihha opens</h2>
-          <p>
-            Sihha is looking for a few teams that work with discharge summaries
-            and readmission data to try it first. There is nothing to buy.
-          </p>
-        </div>
-        <a className="button-primary" href="#/waitlist">
-          Join the waitlist
-        </a>
-      </div>
-    </section>
   );
 }

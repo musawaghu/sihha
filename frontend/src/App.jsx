@@ -5,19 +5,21 @@ import Landing from "./Landing.jsx";
 
 /**
  * Pages, chosen by the URL fragment. The public site is About us (the home
- * page), #/how-it-works and #/waitlist. The review dashboard sits at #/app,
+ * page) and #/how-it-works. The review dashboard sits at #/app,
  * linked from nowhere. It reads demo.json, which export_demo_data.py writes
  * locally from synthetic notes and which is never committed or deployed.
  */
 
 // The site used to be one page with section anchors. Links to those anchors
 // are already shared, so each one goes to the page its section now lives on.
+// The waitlist is gone, so its links go home.
 const LEGACY_ANCHORS = {
   "#how": "#/how-it-works",
   "#demo": "#/how-it-works",
   "#cohort": "#/how-it-works",
   "#evidence": "#/how-it-works",
-  "#register": "#/waitlist",
+  "#register": "#/",
+  "#/waitlist": "#/",
 };
 
 function currentRoute() {
@@ -42,6 +44,5 @@ export default function App() {
 
   if (route.startsWith("#/app")) return <Dashboard />;
   if (route.startsWith("#/how-it-works")) return <Landing page="how" />;
-  if (route.startsWith("#/waitlist")) return <Landing page="waitlist" />;
   return <Landing page="about" />;
 }

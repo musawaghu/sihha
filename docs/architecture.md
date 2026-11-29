@@ -217,11 +217,9 @@ flowchart LR
   - `preview.json`: the first note, trimmed, with its highlights;
   - `cohort.json`: ten held-out admissions spread across the risk range, each with its five biggest reasons.
 - **The frontend** (`frontend/`, React built with Vite, hosted on Vercel) is a static site:
-  - `App.jsx` picks the page from the URL fragment: About us (`#/`), `#/how-it-works`, `#/waitlist`, or the
-    unlinked `#/app`;
-  - `Landing.jsx` renders the three public pages around one nav and footer, and fetches the two JSON files through
-    `useJson.js`;
-  - `WaitlistForm.jsx` posts the "Join the waitlist" form to Formspree.
+  - `App.jsx` picks the page from the URL fragment: About us (`#/`), `#/how-it-works`, or the unlinked `#/app`;
+  - `Landing.jsx` renders the two public pages around one nav and footer, and fetches the two JSON files through
+    `useJson.js`.
 - **`Dashboard.jsx`**, at the unlinked `#/app`, is the review dashboard. It reads `demo.json`, which
   `export_demo_data.py` writes locally and which is never committed, so it shows data only under `npm run dev`.
 
