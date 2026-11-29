@@ -43,9 +43,6 @@ flowchart LR
     export --> pub[("frontend/public/<br/>preview.json, cohort.json")]
     pub --> site(["Website on Vercel<br/>Landing.jsx"])
 
-    results --> publish["scripts/publish_results.py"]
-    publish --> bucket(["Supabase private bucket<br/>(on hold)"])
-    bucket --> dash(["Dashboard.jsx, after sign-in<br/>(on hold)"])
 ```
 
 Rectangles are scripts you run, cylinders are files, and rounded boxes are things outside this repo. The scripts
@@ -213,9 +210,6 @@ flowchart LR
     P --> LND["Landing.jsx<br/>NoteView.jsx · Entities.jsx"]
     C --> LND2["Landing.jsx<br/>Cohort.jsx"]
 
-    R2[("data/results/*.jsonl<br/>synthetic or sepsis_br")] --> PB["scripts/publish_results.py<br/>build_bundle() → upload"]
-    PB --> SB(["Supabase 'results' bucket"])
-    SB --> RJ["results.js"] --> DB["Dashboard.jsx<br/>(after Login.jsx)"]
 ```
 
 - **`export_demo_data.py`** refuses anything but synthetic data, by the shell setting and by each record's
@@ -223,13 +217,11 @@ flowchart LR
   - `preview.json`: the first note, trimmed, with its highlights;
   - `cohort.json`: ten held-out admissions spread across the risk range, each with its five biggest reasons.
 - **The frontend** (`frontend/`, React built with Vite, hosted on Vercel) is a static site:
-  - `App.jsx` picks the page from the URL fragment: About us (`#/`), `#/how-it-works`, `#/waitlist`, or the
-    unlinked `#/login` and `#/app`;
-  - `Landing.jsx` renders the three public pages around one nav and footer, and fetches the two JSON files through
-    `useJson.js`;
-  - `WaitlistForm.jsx` posts the "Join the waitlist" form to Formspree.
-- **`publish_results.py`** with `Login.jsx`, `Dashboard.jsx` and `results.js` make up the private review dashboard.
-  It's built but switched off until a Supabase project exists.
+  - `App.jsx` picks the page from the URL fragment: About us (`#/`), `#/how-it-works`, or the unlinked `#/app`;
+  - `Landing.jsx` renders the two public pages around one nav and footer, and fetches the two JSON files through
+    `useJson.js`.
+- **`Dashboard.jsx`**, at the unlinked `#/app`, is the review dashboard. It reads `demo.json`, which
+  `export_demo_data.py` writes locally and which is never committed, so it shows data only under `npm run dev`.
 
 ## How the numbers are measured (`eval/`)
 
@@ -285,7 +277,6 @@ data (n2c2, i2b2) is the real test, and it's waiting on access.
 |---|---|
 | `run_pipeline.py` | Runs the pipeline over a corpus or folder and writes `data/results/*.jsonl` |
 | `export_demo_data.py` | Builds the website's `preview.json` and `cohort.json` (synthetic only) |
-| `publish_results.py` | Uploads a results set to the private dashboard (on hold) |
 | `build_code_index.py` | One-time: builds `codes.sqlite` from the free CMS ICD-10-CM and RxNorm files |
 | `convert_sepsis_br.py` | One-time: turns the Brazilian sepsis spreadsheet into a corpus |
 | `synth/generate_discharge_summaries.py` | Writes the synthetic corpus with gold labels |

@@ -10,10 +10,6 @@
 # exist in a Vercel build container -- so scripts/export_demo_data.py runs
 # locally and preview.json and cohort.json are committed for Git builds.
 #
-# VITE_WAITLIST_ENDPOINT is read at build time and baked into the bundle, so
-# it has to be present wherever the build runs: frontend/.env here, the
-# Vercel project's environment for a Git-triggered build.
-#
 # The finished files are copied OUT of the repository before deploying. The
 # Vercel CLI resolves its project root by walking up to the git root, so
 # `cd dist && vercel deploy` uploaded the entire repository, ran a build at
@@ -28,10 +24,10 @@ cd "$HERE"
 
 npm run build
 
-# The dashboard reads its result sets from the private Supabase bucket, behind
-# sign-in, never from this site. A local demo.json left in public/ must not
-# ship. The landing page's own example lives in preview.json and the scored
-# admissions in cohort.json; both stay.
+# demo.json, which the unlinked dashboard reads, is generated locally and never
+# committed (see .gitignore), so a Git build doesn't have it. Leave it out here
+# too, so a local deploy matches. The landing page's own example lives in
+# preview.json and the scored admissions in cohort.json; both stay.
 rm -f dist/demo.json
 
 rm -rf "$STAGE"

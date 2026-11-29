@@ -227,11 +227,11 @@ Destructive actions use the secondary button with text `--color-danger` and bord
 | Border | `1px solid --color-border` on the bottom edge only |
 | Shadow | none |
 | Padding | `0 var(--gutter)` |
-| Layout | App (dashboard): wordmark left, nav items left-adjacent, account menu right. Public site: three columns, `1fr auto 1fr` — brand left, page tabs centred on the bar, account and the call to action right. |
+| Layout | App (dashboard): wordmark left, nav items left-adjacent, account menu right. Public site: three columns, `1fr auto 1fr` — brand left, page tabs centred on the bar, the third column empty so the tabs stay centred. |
 | Brand | Logo mark (`frontend/public/logo-64.png`) at 28px with `--radius-button` corners, `--space-2` left of the wordmark, both one link to the home page. The same mark is the favicon (`favicon-32.png`) and the Apple touch icon. |
 | Logo exception | The logo is a supplied brand asset with its own dark ground, gradient and glow. The no-gradient rule governs the interface, not the mark. The interface takes two flat colours from it, navy (`--color-accent`) and teal (`--color-brand`), and never its gradient or glow. |
-| Account, public | "Log in" as a nav item, then the primary button "Join the waitlist". While sign-in is not built, Log in is a `disabled` nav item in `--color-text-muted` with a neutral badge reading "Coming soon" — never a link to a page that can't sign anyone in. |
-| Below 760px, public | Two rows: brand and the primary button, then the page tabs, left-aligned under the wordmark. Log in is hidden until it works. |
+| Account, public | None. Sihha is a finished personal project, so the public nav has no sign-in and no call to action. |
+| Below 760px, public | Two rows: the brand, then the page tabs, left-aligned under the wordmark. |
 | Item, rest | `--text-body`, `--color-text-secondary`, padding `0 12px`, height 32px, radius 6px |
 | Item, hover | Text `--color-text`, background `--color-surface-sunken` |
 | Item, active | Text `--color-accent`, background `--color-accent-wash`, weight 500 |
@@ -370,28 +370,26 @@ Modals additionally place a `rgba(24, 24, 27, 0.32)` scrim over the page. The sc
 
 ## Public site
 
-The public site is two pages and a form, chosen by the URL fragment. The nav's two tabs switch between the pages; the active one takes the nav item's active state.
+The public site is two pages, chosen by the URL fragment. The nav's two tabs switch between them; the active one takes the nav item's active state. Sihha is a finished personal project (August–November 2026), so there is no waitlist, sign-in or closing call to action.
 
 | Route | Tab | Holds |
 |---|---|---|
-| `#/` | About us (home) | The hero (early-access caption, headline, lede, technical line, "Join the waitlist" and "See how it works", the Built for HIPAA facts). Then *The problem*, three points; *What Sihha does about it*, three points; *Who it's for*, which names the teams it serves and says where the product is today. Then the closing call to action. |
-| `#/how-it-works` | How it works | The four stages, *See it run* (the annotated synthetic note and what came out), the discharge cohort, and the accuracy measurements with their caveats. Then the closing call to action. |
-| `#/waitlist` | — | The waitlist copy and form. Reached from the nav's primary button and every closing call to action. |
+| `#/` | About us (home) | The hero (personal-project caption, headline, lede, technical line, "See how it works" as the one primary button, the Built for HIPAA facts). Then *The problem*, three points; *What Sihha does about it*, three points; *Who it was built for*, which names the teams it was designed for and says it's a finished personal project. |
+| `#/how-it-works` | How it works | The four stages, *See it run* (the annotated synthetic note and what came out), the discharge cohort, and the accuracy measurements with their caveats. |
 
 **Rules.**
 
 - Problem and solution points are cards in the stage-card pattern: a title and two or three sentences, three to a row. No icons, no statistics without a source.
-- The closing call to action is a Level 1 card at the end of each page: a heading and one sentence on the left, the primary button on the right. It is the only repeat of the primary button below the hero.
-- A page switch starts at the top of the new page. Anchors from the old one-page site (`#how`, `#demo`, `#cohort`, `#evidence`, `#register`) redirect to the page that now holds them, so links already shared keep working.
+- A page switch starts at the top of the new page. Anchors from the old one-page site (`#how`, `#demo`, `#cohort`, `#evidence`) redirect to the page that now holds them, so links already shared keep working. The old waitlist links (`#register`, `#/waitlist`) go home.
 - Everything shown is synthetic or measured, and every accuracy number sits on How it works with its sample size, including the one that misses its target.
 
 **From Tandem Health, and not.** Tandem (tandemhealth.ai) sells an ambient scribe to clinicians at the point of care; Sihha reads documents after the fact. Its site was used for structure only.
 
 | Borrowed | Left |
 |---|---|
-| Brand left, pages centred, a quiet "Log in" and one solid call to action right | The full-screen video hero (no motion) |
+| Brand left, pages centred | The full-screen video hero (no motion) |
 | Separate pages for why (About us) and how (How it works), instead of one long scroll | Pill buttons (8px is the radius ceiling) |
-| A closing call to action at the end of each page | The lime accent and serif display face (one accent, one family) |
+| | The lime accent and serif display face (one accent, one family) |
 | | Customer logos, testimonials and stat counters (there are none that are real yet) |
 
 ---

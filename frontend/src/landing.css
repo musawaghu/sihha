@@ -28,28 +28,12 @@
   cursor: not-allowed;
 }
 
-.button-secondary {
-  display: inline-flex;
-  align-items: center;
-  height: var(--height-control);
-  padding: 0 var(--space-4);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-button);
-  font-weight: 500;
-  text-decoration: none;
-  transition: background-color 100ms linear;
-}
-.button-secondary:hover { background: var(--color-surface-sunken); }
-
-/* Public nav: brand left, the two pages centred as tabs, account and the one
-   call to action right. Three grid columns keep the tabs centred on the bar,
-   however wide the two sides are. */
+/* Public nav: brand left, the two pages centred as tabs. Three grid columns,
+   the last left empty, keep the tabs centred on the bar. */
 .landing .nav {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  grid-template-areas: "brand tabs cta";
+  grid-template-areas: "brand tabs .";
 }
 .landing .wordmark {
   grid-area: brand;
@@ -65,32 +49,17 @@
 .landing .wordmark .logo { display: block; border-radius: var(--radius-button); }
 .landing .nav-items { grid-area: tabs; }
 .landing .nav-item { text-decoration: none; }
-/* Log in, then the primary action: Design.md puts account controls right. */
-.landing .nav-cta {
-  grid-area: cta;
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* Log in is not built yet: a disabled nav item and a badge that says so. */
-.nav-soon { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-2); }
-.nav-soon .nav-item:disabled { color: var(--color-text-muted); background: none; cursor: not-allowed; }
-
-/* Phones: brand and the call to action on the first row, the tabs on a
-   second, so the two pages stay one tap away. Log in, which does nothing
-   yet, gives up its room. */
+/* Phones: the brand on the first row, the tabs on a second, so the two pages
+   stay one tap away. */
 @media (max-width: 760px) {
   .landing .nav {
     height: auto;
     padding-block: var(--space-2);
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "brand cta" "tabs tabs";
+    grid-template-columns: 1fr;
+    grid-template-areas: "brand" "tabs";
     row-gap: var(--space-1);
   }
   .landing .nav-items { justify-self: start; margin-left: calc(-1 * var(--space-3)); }
-  .nav-soon { display: none; }
 }
 
 .hero,
@@ -299,84 +268,5 @@
   color: var(--color-text-secondary);
 }
 .caveats strong { color: var(--color-text); font-weight: 500; }
-
-/* ---- closing call to action ---------------------------------------------- */
-/* The last block on About us and How it works. A plain surface card, so the
-   blue button is still the only saturated fill. */
-.cta-band {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  padding: var(--space-6);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-6);
-}
-.cta-band p {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-secondary);
-  max-width: var(--width-prose);
-}
-
-/* ---- waitlist ----------------------------------------------------------- */
-.waitlist {
-  max-width: 640px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.field { display: flex; flex-direction: column; gap: var(--space-2); }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
-@media (max-width: 560px) { .field-row { grid-template-columns: 1fr; } }
-
-.field label {
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-.field .optional { font-weight: 400; color: var(--color-text-muted); }
-
-.field input,
-.field select,
-.field textarea {
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-input);
-  padding: 0 var(--space-3);
-  height: var(--height-control);
-}
-.field textarea { height: auto; padding: var(--space-2) var(--space-3); resize: vertical; }
-.field input::placeholder { color: var(--color-text-muted); }
-.field input:hover,
-.field select:hover,
-.field textarea:hover { border-color: var(--color-text-muted); }
-.field input:focus-visible,
-.field select:focus-visible,
-.field textarea:focus-visible {
-  border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
-}
-
-.field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
-.form-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--color-text-muted);
-  max-width: 44ch;
-}
-.form-error { margin: 0; font-size: 13px; line-height: 20px; color: var(--color-danger); }
-
-.waitlist-done { max-width: 640px; }
-.waitlist-done p {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-secondary);
-  max-width: var(--width-prose);
-}
 
 .landing footer { margin-top: var(--space-10); }

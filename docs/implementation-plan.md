@@ -3,6 +3,11 @@
 Where the build is and what happens next. The PRD (`sihha-prd.md`) says what Sihha is and
 why; this says how it gets built and in what order.
 
+**Closed, 2026-11-28.** Sihha is a finished personal project. The snapshot
+`sihha-medgemma-py311` is deleted and billing is detached from `sihha-dev-13174`, so the
+snapshot-restore steps below no longer work as written; a new run starts from a fresh VM.
+The plan is kept as the record.
+
 **Phase: academic.** Built and evaluated on research-licensed data. Commercial use waits on
 a lawyer's review of those licences.
 
